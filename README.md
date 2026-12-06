@@ -1,7 +1,13 @@
 # StockRoom
 
-StockRoom is an inventory management project. This repository contains the
-initial application skeleton for its inventory core.
+StockRoom is an inventory management project under development. This repo
+holds the API and web app, along with the services used for local development.
+
+## Current state
+
+The API currently has a `/health` endpoint, and the frontend is a starter page.
+PostgreSQL and Redis are available through Docker Compose, but the app is not
+connected to them yet.
 
 ## Project layout
 
