@@ -2,5 +2,20 @@ node_modules/
 **/node_modules/
 dist/
 **/dist/
+coverage/
 .env
+.env.local
+*.log
 .DS_Store
+
+# Client-specific working documents must not be added to the public repository.
+/docs/design.md
+/docs/decision-log.md
+/docs/client/
+
+# Archify receipts and screenshots are local validation evidence.
+.archify/**/review-*/
+.archify/**/*.browser-check.json
+.archify/**/*.delivery.json
+.archify/**/*.finalize*.json
+.archify/**/*.visual-check.*
