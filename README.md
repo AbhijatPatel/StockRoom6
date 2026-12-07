@@ -15,6 +15,19 @@ connected to them yet.
 - `frontend/` - React 18 and TypeScript application, served with Vite.
 - `compose.yaml` - local PostgreSQL and Redis services.
 
+## Phase 1 Module Ownership
+
+| Module | Owner |
+| --- | --- |
+| Counts | Shashank Kashyap |
+| Live Updates | Shashank Kashyap |
+| Organisation | Tushar Ashok Popalghat |
+| Data Loader | Tushar Ashok Popalghat |
+| Item Master | KV |
+| Receiving | KV |
+| Ledger | Abhijat Patel |
+| Transfers | Abhijat Patel |
+
 ## Prerequisites
 
 - Node.js 22.x and npm.
