@@ -15,9 +15,24 @@
   Reject stock-movement updates, deletes, and truncation with database
   triggers; corrections must use a reversal movement.
 
-## Open Question — Set Break Audit
+## Questions for Client
 
-The requested five models do not define a dedicated record for breaking a set,
-which must retain who and when. Before implementing set breaking, confirm
-whether it should be a zero-delta `SET_BREAK` ledger event or a separate
-append-only audit record.
+- The requested models do not define a dedicated record for breaking a set,
+  which must retain who and when. Should this be a zero-delta `SET_BREAK` ledger
+  event or a separate append-only audit record?
+- Which exact BRD requirement IDs and acceptance-test numbers apply to this
+  ledger work? The BRD section 12 and its R9-R13/R18-R20/R27-R29 mapping are not
+  present in the repository, so the mapping should not be guessed.
+
+## 2026-12-08 — Ledger Service
+
+- Inject `PrismaClient` through `LedgerService` instead of creating a module
+  singleton. `postMovement` and `openingMovement` require the caller's
+  `Prisma.TransactionClient`; `reverseMovement` owns its transaction.
+- Create the tenant-scoped balance row if needed, then use one conditional
+  `UPDATE` to apply the delta only when the resulting `on_hand` is nonnegative.
+  Insert the ledger row only after exactly one balance row was updated.
+- Lock the company-scoped original movement while reversing it, and reject
+  duplicate reversals before writing the compensating entry.
+- Run stock-concurrency integration tests against PostgreSQL. CI starts a
+  temporary PostgreSQL service and applies migrations before running tests.
