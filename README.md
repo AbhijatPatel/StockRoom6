@@ -17,15 +17,16 @@ from this public repository.
 - A [system design and module map](docs/system-design.md) and a [visual
   architecture map](.archify/architecture-stockroom-inventory-core-20261206-1557/stockroom-inventory-core.html).
 
-Prisma models, inventory endpoints, authentication, background workers,
-Socket.IO updates, and inventory workflows are design targets; they are not
-implemented yet. PostgreSQL and Redis currently run locally but are not
-connected to the apps.
+The initial Prisma ledger schema and migration are implemented. Inventory
+endpoints, authentication, background workers, Socket.IO updates, and
+inventory workflows are still design targets. PostgreSQL and Redis currently
+run locally but are not connected to the apps.
 
 ## Project layout
 
 ```text
 backend/
+  prisma/              Prisma schema and database migrations
   src/                 Express API, configuration, and middleware
   test/                API tests
   package.json
@@ -34,6 +35,7 @@ frontend/
   package.json
 docs/
   system-design.md     Proposed modules, invariants, and delivery map
+DECISIONS.md           Ledger schema decisions and unresolved questions
 .github/workflows/
   ci.yml               Typecheck, test, and build on pushes and pull requests
 .vscode/

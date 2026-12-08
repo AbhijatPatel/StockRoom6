@@ -10,8 +10,9 @@
 - The Express API validates its environment, provides a JSON health route, and
   returns consistent 404 and error responses.
 - Docker Compose starts PostgreSQL and Redis with local health checks.
-- PostgreSQL and Redis are not yet connected to the application. Inventory
-  endpoints, authentication, Prisma, background jobs, and live updates are not
+- The initial Prisma ledger schema and migration are in `backend/prisma/`, but
+  PostgreSQL and Redis are not yet connected to the application. Inventory
+  endpoints, authentication, background jobs, and live updates are not
   implemented.
 
 ## Target architecture
@@ -36,7 +37,7 @@ flowchart LR
 | --- | --- | --- |
 | React web app | Variant and location views; receiving, transfers, counts, and import review | Starter page and API status only |
 | Express API | Authentication, tenant and site authorization, validation, and domain operations | Health endpoint and error handling only |
-| PostgreSQL + Prisma | Company-scoped records and durable stock state | Container only; Prisma is not installed |
+| PostgreSQL + Prisma | Company-scoped records and durable stock state | Container plus initial ledger schema/migration; API persistence is not connected |
 | Redis + BullMQ | Durable background import work and scheduled jobs | Container only; queue is not connected |
 | Socket.IO | Publish committed stock changes to authorized clients | Planned |
 
