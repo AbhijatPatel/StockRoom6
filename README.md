@@ -83,7 +83,7 @@ The root `package.json` and `package-lock.json` manage `backend/` and
 
 ### Requirements
 
-- Node.js 22 and npm (`.nvmrc` records the expected Node version)
+- Node.js 22.x and npm (see the [root package.json](package.json) for the version requirement)
 - Docker Desktop with Docker Compose
 - Git
 
