@@ -1,17 +1,58 @@
-node_modules/
+# Dependencies and generated output
 **/node_modules/
-dist/
 **/dist/
-coverage/
+**/build/
+**/coverage/
+*.tsbuildinfo
+
+# Local environment and secret files; keep the variable-name template
 .env
-.env.local
+.env.*
+!.env.example
+!**/.env.example
+
+# Logs
+logs/
+**/logs/
 *.log
+*.log.*
+npm-debug.log*
+
+# IDE and AI-tool state
+**/.vscode/
+**/.idea/
+**/.cursor/
+**/.copilot/
+**/.claude/
+**/.continue/
+**/.windsurf/
+**/.archify/
+**/.vs/
+**/.history/
+
+# Keys and certificates
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa
+id_ed25519
+
+# Confidential client source documents
+KASHVI_STOCK_DUMP_18NOV.xlsx
+Kashvi-BRD-v1_0.pdf
+KASHVI_document_formats.pdf
+/docs/client/
+
+# This repository uses backend/, not api/
+/api/
+
+# Other local files
 .DS_Store
 
 # Client-specific working documents must not be added to the public repository.
 /docs/design.md
 /docs/decision-log.md
-/docs/client/
 
 # Archify receipts and screenshots are local validation evidence.
 .archify/**/review-*/
