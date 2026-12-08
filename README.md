@@ -25,20 +25,13 @@ change.
 
 ## Architecture
 
-The diagram below is the **target architecture** from the [system design](docs/system-design.md).
-The UI and API foundations, database schema, ledger service, and CI database
-tests exist today. Authentication, product and transfer routes, workers, and
-live updates are not yet wired into the running application.
+The image below shows the **target architecture** from the
+[system design](docs/system-design.md). The UI and API foundations, database
+schema, ledger service, and CI database tests exist today. Authentication,
+product and transfer routes, workers, and live updates are not yet wired into
+the running application.
 
-```mermaid
-flowchart LR
-  Staff["Store and godown staff"] --> Web["React 18 web app"]
-  Web <-->|"REST + Socket.IO (planned)"| API["Node.js 22 + Express API"]
-  API -->|"Prisma transactions"| PostgreSQL[("PostgreSQL 16")]
-  API -->|"Import jobs (planned)"| Redis[("Redis 7")]
-  Redis -->|"BullMQ (planned)"| Worker["Background workers"]
-  Worker --> PostgreSQL
-```
+![StockRoom target architecture: staff browser, React web app, Node.js API, PostgreSQL, Redis, and background workers](docs/images/stockroom-architecture.png)
 
 For the detailed module map, invariants, and delivery sequence, read
 [docs/system-design.md](docs/system-design.md). The [interactive architecture
