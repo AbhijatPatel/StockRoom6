@@ -1,60 +1,98 @@
 # StockRoom
 
-StockRoom is a TypeScript inventory-control project. The first release is
-designed around stock by item variant and location, with receiving, transfers,
-counts, and auditable stock movements.
+**Multi-company stock control for Kashvi Apparel Retail**
 
-This repository is a working foundation, not a finished inventory system.
-Client-specific source files and operating rules are intentionally excluded
-from this public repository.
+StockRoom is being built for a seven-site operation in Indore: five stores, one
+outlet, and one godown. Its core design treats stock as pieces at a
+company/SKU/site, with an auditable movement ledger behind every quantity
+change.
 
-## What is here today
+> **Project status:** active foundation development. The ledger schema and
+> transactional service are implemented; most application workflows are still
+> planned. This repository does not contain client stock dumps or confidential
+> business documents.
 
-- A React 18 + TypeScript web app with a live API health indicator.
-- A Node.js 22 + Express + TypeScript API with a health endpoint.
-- Local PostgreSQL and Redis services in Docker Compose.
-- GitHub Actions checks for typechecking, tests, and builds.
-- A [system design and module map](docs/system-design.md) and a [visual
-  architecture map](.archify/architecture-stockroom-inventory-core-20261206-1557/stockroom-inventory-core.html).
+## At a glance
 
-The initial Prisma ledger schema and migration are implemented. Inventory
-endpoints, authentication, background workers, Socket.IO updates, and
-inventory workflows are still design targets. PostgreSQL and Redis currently
-run locally but are not connected to the apps.
+| Area | Current status |
+| --- | --- |
+| Web | React 18, TypeScript, and Vite starter with an API health view |
+| API | Node.js 22 and Express foundation; `GET /api/v1/health` is available |
+| Stock ledger | Prisma models, PostgreSQL migration, transactional posting, reversals, and opening movements |
+| Reliability | PostgreSQL integration tests cover underflow and 50 concurrent entries |
+| Local infrastructure | Docker Compose provides PostgreSQL 16 and Redis 7 |
+| Next | Wire ledger services into routes, then build stock queries and transfer workflows |
 
-## Project layout
+## Architecture
 
-```text
-backend/
-  prisma/              Prisma schema and database migrations
-  src/                 Express API, configuration, and middleware
-  test/                API tests
-  package.json
-frontend/
-  src/                 React UI and styles
-  package.json
-docs/
-  system-design.md     Proposed modules, invariants, and delivery map
-DECISIONS.md           Ledger schema decisions and unresolved questions
-.github/workflows/
-  ci.yml               Typecheck, test, and build on pushes and pull requests
-.vscode/
-  settings.json        Hide generated folders in the Explorer
-compose.yaml           Local PostgreSQL and Redis
-package.json           npm workspace scripts shared by both apps
-package-lock.json      Lockfile for the root npm workspaces
+The diagram below is the **target architecture** from the [system design](docs/system-design.md).
+The UI and API foundations, database schema, ledger service, and CI database
+tests exist today. Authentication, product and transfer routes, workers, and
+live updates are not yet wired into the running application.
+
+```mermaid
+flowchart LR
+  Staff["Store and godown staff"] --> Web["React 18 web app"]
+  Web <-->|"REST + Socket.IO (planned)"| API["Node.js 22 + Express API"]
+  API -->|"Prisma transactions"| PostgreSQL[("PostgreSQL 16")]
+  API -->|"Import jobs (planned)"| Redis[("Redis 7")]
+  Redis -->|"BullMQ (planned)"| Worker["Background workers"]
+  Worker --> PostgreSQL
 ```
 
-The root manifest and lockfile stay at the repository root because npm manages
-`backend/` and `frontend/` as one workspace.
+For the detailed module map, invariants, and delivery sequence, read
+[docs/system-design.md](docs/system-design.md). The [interactive architecture
+map](.archify/architecture-stockroom-inventory-core-20261206-1557/stockroom-inventory-core.html)
+shows the same system boundary visually.
 
-## Run locally
+### Core design principles
 
-### Prerequisites
+- **Pieces are the stock unit.** A size set is a ratio for moving pieces, never
+  a separate on-hand unit.
+- **The ledger is the audit trail.** `stock_movement` rows are append-only;
+  corrections use reversal movements.
+- **Balances are a projection.** `stock_balance` updates use a conditional
+  database statement and cannot reduce `on_hand` below zero.
+- **Tenant boundaries are explicit.** Ledger reads and writes include
+  `companyId`; authenticated routes will derive it from verified user context.
+- **Transfers are two-step.** Dispatch moves stock into transit; receipt is a
+  separate confirmation. The workflow is planned, not yet exposed by routes.
+- **Availability excludes allocations.** Held and tailor quantities are not
+  transferable or sellable.
 
-- Node.js 22 and npm (`.nvmrc` records the expected Node version).
-- Docker Desktop with Docker Compose.
-- Git.
+The database constraint, append-only trigger, and ledger posting service
+implement the stock invariants today. The remaining principles describe the
+target system and are not claims that those workflows are already complete.
+
+## Repository map
+
+```text
+frontend/
+  src/                         React app and styles
+backend/
+  prisma/
+    schema.prisma              Ledger and transfer models
+    migrations/                PostgreSQL constraints and triggers
+  src/
+    modules/ledger/             Transactional stock movement service
+  test/                        API and PostgreSQL integration tests
+docs/
+  system-design.md             Architecture, invariants, and delivery plan
+DECISIONS.md                   Recorded choices and client questions
+compose.yaml                   Local PostgreSQL and Redis
+.github/workflows/ci.yml       Prisma setup, tests, typecheck, and build
+```
+
+The root `package.json` and `package-lock.json` manage `backend/` and
+`frontend/` as npm workspaces.
+
+## Get started (PowerShell)
+
+### Requirements
+
+- Node.js 22 and npm (`.nvmrc` records the expected Node version)
+- Docker Desktop with Docker Compose
+- Git
 
 Clone the repository and install dependencies from its root:
 
@@ -64,17 +102,36 @@ Set-Location StockRoom6
 npm ci
 ```
 
-Create a local environment file and start the services:
+Create a local environment file only if you do not already have one. The
+committed template contains variable names only; fill in local values without
+committing `.env`.
 
 ```powershell
-Copy-Item .env.example .env
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+notepad .env
+```
+
+Start the local services and wait until they report `healthy`:
+
+```powershell
 docker compose up -d postgres redis
 docker compose ps
 ```
 
-Wait until both containers report `healthy`. If host port `5432` is already in
-use, set `POSTGRES_PORT` to a free port and update `DATABASE_URL` in `.env` to
-match it before starting Compose.
+Set `DATABASE_URL` in the current PowerShell session to match your local
+PostgreSQL settings, then generate the client and apply the checked-in
+migrations:
+
+```powershell
+$env:DATABASE_URL = "postgresql://<user>:<password>@localhost:5432/stockroom"
+npm run prisma:generate --workspace backend
+npm run prisma:migrate --workspace backend
+```
+
+Replace the URL placeholders with your local credentials. The credentials in
+`compose.yaml` are development-only and must never be reused in production.
+If port `5432` is already occupied, set `POSTGRES_PORT` and use the same port
+in `DATABASE_URL`.
 
 Run the API and web app in separate terminals from the repository root:
 
@@ -86,12 +143,14 @@ npm run dev:backend
 npm run dev:frontend
 ```
 
-Open <http://localhost:5173>. The API health check is
-<http://localhost:3001/api/v1/health>.
+Open [http://localhost:5173](http://localhost:5173). The implemented health
+endpoint is [http://localhost:3001/api/v1/health](http://localhost:3001/api/v1/health).
 
-## Checks
+## Test and build
 
-Run the same checks as CI:
+The ledger integration tests require PostgreSQL and the migrations above.
+GitHub Actions starts a PostgreSQL service, applies migrations, then runs the
+same checks:
 
 ```powershell
 npm run typecheck
@@ -99,27 +158,26 @@ npm test
 npm run build
 ```
 
-## Team workflow
+## Roadmap
 
-Work on a task branch, open a pull request, and request a teammate review.
-Avoid direct commits to `main`; repository administrators must enable branch
-protection and add collaborators in GitHub settings.
+1. Connect the ledger service to the stock API and add the stock grid/card.
+2. Implement transfer dispatch, receive-once, shortfall handling, and set
+   expansion.
+3. Add challan PDF generation and post-commit live stock events.
+4. Integrate organisation, item master, receiving, counts, and data loading
+   through their owning modules.
 
-Never commit `.env` files, passwords, tokens, or client source data. The
-`.gitignore` keeps local environment files and client-specific working
-documents out of this public repository.
+See [DECISIONS.md](DECISIONS.md) for recorded design choices and questions
+that need client confirmation.
 
-## Local services
+## Contributing and data safety
 
-| Service | Address | Local development credentials |
-| --- | --- | --- |
-| PostgreSQL | `localhost:5432` | Database: `stockroom`; user: `stockroom`; password: `stockroom_dev` |
-| Redis | `localhost:6379` | No password |
+Work on a `task/<name>` branch and open a pull request for teammate review.
+Never commit `.env`, credentials, tokens, client stock files, or confidential
+BRD documents. `.gitignore` excludes local environment files and generated
+artifacts; `.env.example` documents variable names without secret values.
 
-These credentials are for local development only. Do not use them in a
-deployed environment.
-
-Stop the containers while keeping their data:
+Stop local containers while keeping their data:
 
 ```powershell
 docker compose down
