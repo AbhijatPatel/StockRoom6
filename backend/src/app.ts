@@ -2,8 +2,10 @@ import cors from "cors";
 import express, { type Express } from "express";
 import { env } from "./config/env.js";
 import { errorHandler, notFoundHandler } from "./middleware/errors.js";
+import type { TransferDependencies } from "./modules/transfers/contracts.js";
+import { createTransferRouter } from "./modules/transfers/transfers.routes.js";
 
-export function createApp(): Express {
+export function createApp(dependencies?: TransferDependencies): Express {
   const app = express();
 
   app.use(
@@ -21,6 +23,10 @@ export function createApp(): Express {
       timestamp: new Date().toISOString(),
     });
   });
+
+  if (dependencies) {
+    app.use("/api/v1/transfers", createTransferRouter(dependencies));
+  }
 
   app.use(notFoundHandler);
   app.use(errorHandler);

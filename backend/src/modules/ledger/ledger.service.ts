@@ -9,6 +9,7 @@ export interface MovementInput {
   reason: string;
   userId: string;
   reversesId?: string;
+  transferLineId?: string;
 }
 
 export interface LedgerUser {
@@ -25,8 +26,15 @@ type MovementForReversal = Pick<
 
 export class InsufficientStockError extends Error {
   constructor() {
-    super("Insufficient stock: the movement would make on-hand stock negative.");
+    super("Insufficient on-hand stock for this movement.");
     this.name = "InsufficientStockError";
+  }
+}
+
+export class ReservedStockError extends Error {
+  constructor() {
+    super("The movement would consume stock held for a customer or at the tailor.");
+    this.name = "ReservedStockError";
   }
 }
 
@@ -91,10 +99,36 @@ export class LedgerService {
       WHERE "company_id" = ${input.companyId}::uuid
         AND "sku_id" = ${input.skuId}::uuid
         AND "site_id" = ${input.siteId}::uuid
-        AND "on_hand" + ${input.quantityDelta} >= 0
+        AND (
+          ${input.quantityDelta} >= 0
+          OR "on_hand" + ${input.quantityDelta} >= "on_hold" + "at_tailor"
+        )
     `;
 
     if (updatedRows !== 1) {
+      const [balance] = await tx.$queryRaw<
+        Array<{ onHand: number; onHold: number; atTailor: number }>
+      >`
+        SELECT
+          "on_hand" AS "onHand",
+          "on_hold" AS "onHold",
+          "at_tailor" AS "atTailor"
+        FROM "stock_balances"
+        WHERE "company_id" = ${input.companyId}::uuid
+          AND "sku_id" = ${input.skuId}::uuid
+          AND "site_id" = ${input.siteId}::uuid
+      `;
+      if (balance && input.quantityDelta < 0) {
+        if (balance.onHand < -input.quantityDelta) {
+          throw new InsufficientStockError();
+        }
+        if (
+          balance.onHand + input.quantityDelta <
+          balance.onHold + balance.atTailor
+        ) {
+          throw new ReservedStockError();
+        }
+      }
       throw new InsufficientStockError();
     }
 
@@ -108,6 +142,7 @@ export class LedgerService {
         reason: input.reason,
         userId: input.userId,
         reversesId: input.reversesId,
+        transferLineId: input.transferLineId,
       },
     });
   }
