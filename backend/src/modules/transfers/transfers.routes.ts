@@ -80,5 +80,18 @@ export function createTransferRouter(dependencies: TransferDependencies): Router
     }),
   );
 
+  router.post(
+    "/:id/close",
+    asyncRoute(async (request, response) => {
+      const actor = await dependencies.authContext.resolve(request);
+      if (!actor) {
+        throw new AppError(401, "AUTHENTICATION_REQUIRED", "Authentication is required.");
+      }
+      const transferId = uuid.parse(request.params.id);
+      const transfer = await transfers.close(actor, transferId);
+      response.status(200).json(transfer);
+    }),
+  );
+
   return router;
 }

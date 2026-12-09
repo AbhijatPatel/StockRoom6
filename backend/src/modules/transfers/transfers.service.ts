@@ -322,6 +322,107 @@ export class TransferService {
     });
   }
 
+  async close(actor: AuthContext, transferId: string): Promise<Transfer> {
+    assertTransferRole(actor);
+
+    return this.dependencies.prisma.$transaction(async (tx) => {
+      const transfer = await tx.transfer.findFirst({
+        where: { id: transferId, companyId: actor.companyId },
+        include: { lines: true },
+      });
+      if (!transfer) {
+        throw new AppError(404, "NOT_FOUND", "Transfer not found.");
+      }
+      assertSiteAccess(actor, [transfer.toSiteId]);
+      if (transfer.status === "CLOSED") {
+        throw new AppError(409, "TRANSFER_ALREADY_CLOSED", "This transfer is already closed.");
+      }
+      if (transfer.status !== "RECEIVED") {
+        throw new AppError(409, "TRANSFER_NOT_RECEIVED", "Receive the transfer before closing it.");
+      }
+      if (transfer.lines.some((line) => line.quantityReceived === null)) {
+        throw new AppError(
+          409,
+          "TRANSFER_LINES_NOT_RECEIVED",
+          "Every transfer line must have an actual received quantity before closing.",
+        );
+      }
+
+      const shortfallLines = transfer.lines.filter(
+        (line) =>
+          line.quantityReceived !== null &&
+          line.quantityReceived < line.quantityDispatched,
+      );
+      if (shortfallLines.some((line) => !line.shortfallReason?.trim())) {
+        throw new AppError(
+          409,
+          "SHORTFALL_REASON_REQUIRED",
+          "Every shortfall must have a reason before the transfer can close.",
+        );
+      }
+
+      const dispatchedTotal = transfer.lines.reduce(
+        (sum, line) => sum + line.quantityDispatched,
+        0,
+      );
+      const shortfallTotal = transfer.lines.reduce(
+        (sum, line) =>
+          sum + Math.max(0, line.quantityDispatched - (line.quantityReceived ?? 0)),
+        0,
+      );
+      if (
+        shortfallTotal * 50 > dispatchedTotal &&
+        (actor.role !== "store_manager" ||
+          shortfallLines.some((line) => !line.shortfallManagerNote?.trim()))
+      ) {
+        throw new AppError(
+          409,
+          "MANAGER_NOTE_REQUIRED",
+          "A store-manager note is required for a shortfall above one piece per 50 sent.",
+        );
+      }
+
+      const closed = await tx.transfer.updateMany({
+        where: {
+          id: transfer.id,
+          companyId: actor.companyId,
+          status: "RECEIVED",
+        },
+        data: { status: "CLOSED" },
+      });
+      if (closed.count !== 1) {
+        throw new AppError(
+          409,
+          "TRANSFER_ALREADY_CLOSED",
+          "This transfer was closed by another request.",
+        );
+      }
+
+      for (const line of shortfallLines) {
+        const closedLine = await tx.transferLine.updateMany({
+          where: {
+            id: line.id,
+            companyId: actor.companyId,
+            transferId: transfer.id,
+            shortfallClosedAt: null,
+          },
+          data: {
+            shortfallClosedAt: new Date(),
+            shortfallClosedByUserId: actor.userId,
+          },
+        });
+        if (closedLine.count !== 1) {
+          throw new AppError(409, "SHORTFALL_ALREADY_CLOSED", "A shortfall was already closed.");
+        }
+      }
+
+      return tx.transfer.findUniqueOrThrow({
+        where: { id: transfer.id },
+        include: { lines: true },
+      });
+    });
+  }
+
   private async expandLines(
     companyId: string,
     inputLines: DispatchLineInput[],

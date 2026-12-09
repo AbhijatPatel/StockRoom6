@@ -23,6 +23,9 @@
 - Confirm which staff roles may dispatch and receive transfers and whether
   sender and receiver sites must both be in a user's assigned site list. The
   current server policy is provisional and intentionally blocks store staff.
+- When a transfer shortfall is closed, where should the missing pieces be
+  accounted for? Until Nikhil confirms, closure records the reason and approval
+  but posts no stock movement or inventory destination.
 - Which exact BRD requirement IDs and acceptance-test numbers apply to this
   ledger work? The BRD section 12 and its R9-R13/R18-R20/R27-R29 mapping are not
   present in the repository, so the mapping should not be guessed.
