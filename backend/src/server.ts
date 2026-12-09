@@ -1,18 +1,8 @@
-import { createServer } from "node:http";
+import { createApp } from "./app.js";
+import { env } from "./config/env.js";
 
-const port = Number(process.env.PORT ?? 3001);
+const app = createApp();
 
-const server = createServer((request, response) => {
-  if (request.url === "/health") {
-    response.writeHead(200, { "content-type": "application/json" });
-    response.end(JSON.stringify({ status: "ok" }));
-    return;
-  }
-
-  response.writeHead(404, { "content-type": "application/json" });
-  response.end(JSON.stringify({ error: "Not found" }));
-});
-
-server.listen(port, () => {
-  console.log(`StockRoom API listening on http://localhost:${port}`);
+app.listen(env.PORT, () => {
+  console.log(`StockRoom API listening on http://localhost:${env.PORT}`);
 });
