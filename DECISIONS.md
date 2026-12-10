@@ -66,3 +66,13 @@
   provided; request headers are not trusted as identity.
 - The provisional transfer roles are administrator, godown-in-charge, and
   store-manager, restricted to the sites in the authenticated context.
+
+## 2026-12-09 — Transfer Challan
+
+- Snapshot the set code, colour, count, and size ratio on each set-expanded
+  transfer line so later set-definition edits cannot rewrite a historical
+  challan.
+- Generate A4 PDFs with a Code128 challan number in a BullMQ worker. The
+  current development artifact store is process-local; persistent production
+  storage and human-readable site labels must be supplied by their owning
+  modules before deployment.

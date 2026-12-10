@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { Prisma, Transfer } from "@prisma/client";
 import { AppError } from "../../middleware/errors.js";
 import {
@@ -41,6 +42,7 @@ interface ExpandedLine {
   skuId: string;
   quantity: number;
   partOfSet: boolean;
+  setSnapshot?: Prisma.InputJsonObject;
 }
 
 const transferRoles = new Set(["administrator", "godown_in_charge", "store_manager"]);
@@ -57,7 +59,7 @@ function assertSiteAccess(actor: AuthContext, siteIds: string[]): void {
   }
 }
 
-function ratioEntries(value: Prisma.JsonValue): Array<[string, number]> {
+function sizeRatioEntries(value: Prisma.JsonValue): Array<[string, number]> {
   if (!value || Array.isArray(value) || typeof value !== "object") {
     throw new AppError(422, "INVALID_SET_RATIO", "The set has an invalid size ratio.");
   }
@@ -95,19 +97,6 @@ export class TransferService {
     assertSiteAccess(actor, [input.fromSiteId, input.toSiteId]);
 
     const expandedLines = await this.expandLines(actor.companyId, input.lines);
-    const quantitiesBySku = new Map<string, ExpandedLine>();
-    for (const line of expandedLines) {
-      const current = quantitiesBySku.get(line.skuId);
-      const quantity = (current?.quantity ?? 0) + line.quantity;
-      if (!Number.isSafeInteger(quantity) || quantity > maxStockQuantity) {
-        throw new AppError(400, "INVALID_TRANSFER_QUANTITY", "Transfer quantity is too large.");
-      }
-      quantitiesBySku.set(line.skuId, {
-        skuId: line.skuId,
-        quantity,
-        partOfSet: line.partOfSet || current?.partOfSet === true,
-      });
-    }
 
     try {
       return await this.dependencies.prisma.$transaction(async (tx) => {
@@ -122,13 +111,14 @@ export class TransferService {
           },
         });
 
-        for (const line of quantitiesBySku.values()) {
+        for (const line of expandedLines) {
           const transferLine = await tx.transferLine.create({
             data: {
               companyId: actor.companyId,
               transferId: transfer.id,
               skuId: line.skuId,
               quantityDispatched: line.quantity,
+              setSnapshot: line.setSnapshot,
             },
           });
           try {
@@ -453,7 +443,29 @@ export class TransferService {
         throw new AppError(404, "NOT_FOUND", "Set definition not found.");
       }
 
-      for (const [sizeCode, piecesPerSet] of ratioEntries(set.sizeRatio)) {
+      const ratioEntries = sizeRatioEntries(set.sizeRatio);
+      if (
+        ratioEntries.length !== 5 ||
+        ["S", "M", "L", "XL", "XXL"].some(
+          (sizeCode) => !ratioEntries.some(([entrySize]) => entrySize === sizeCode),
+        )
+      ) {
+        throw new AppError(
+          422,
+          "INCOMPLETE_SET",
+          "A set must define its ratio for S, M, L, XL, and XXL.",
+        );
+      }
+      const ratio = Object.fromEntries(ratioEntries);
+      const setSnapshot: Prisma.InputJsonObject = {
+        setBatchId: randomUUID(),
+        setDefinitionId: set.id,
+        setCode: set.code,
+        setCount: input.setCount,
+        colourCode: input.colourCode,
+        sizeRatio: ratio,
+      };
+      for (const [sizeCode, piecesPerSet] of Object.entries(ratio)) {
         const skus = await this.dependencies.catalog.findSkusForStyleSizes(
           companyId,
           set.styleId,
@@ -471,7 +483,12 @@ export class TransferService {
         if (!Number.isSafeInteger(quantity) || quantity > maxStockQuantity) {
           throw new AppError(400, "INVALID_SET_COUNT", "Set quantity is too large.");
         }
-        expanded.push({ skuId: skus[0].id, quantity, partOfSet: true });
+        expanded.push({
+          skuId: skus[0].id,
+          quantity,
+          partOfSet: true,
+          setSnapshot,
+        });
       }
     }
 

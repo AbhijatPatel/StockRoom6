@@ -184,6 +184,12 @@ describe("transfer API", () => {
     });
     expect(lines).toHaveLength(5);
     expect(lines.reduce((sum, line) => sum + line.quantityDispatched, 0)).toBe(16);
+    expect(lines[0].setSnapshot).toMatchObject({
+      setCode: "RATIO-8",
+      setCount: 2,
+      colourCode: "NAVY",
+      sizeRatio: ratio,
+    });
     expect(await prisma.stockMovement.count({
       where: { companyId, type: "TRANSFER_OUT", transferLineId: { in: lines.map((line) => line.id) } },
     })).toBe(5);

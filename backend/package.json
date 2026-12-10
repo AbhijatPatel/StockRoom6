@@ -17,15 +17,20 @@
   },
   "dependencies": {
     "@prisma/client": "^6.19.0",
+    "bullmq": "^6.7.13",
+    "bwip-js": "^4.11.4",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
+    "ioredis": "^6.1.1",
+    "pdfkit": "^0.21.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/cors": "^2.8.17",
     "@types/express": "^5.0.0",
     "@types/node": "^22.10.2",
+    "@types/pdfkit": "^0.17.7",
     "@types/supertest": "^6.0.2",
     "prisma": "^6.19.0",
     "supertest": "^7.0.0",

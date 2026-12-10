@@ -23,6 +23,7 @@ export interface CatalogSku {
   id: string;
   companyId: string;
   styleId: string;
+  styleCode?: string;
   colourCode: string;
   sizeCode: string;
 }

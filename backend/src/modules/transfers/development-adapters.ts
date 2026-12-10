@@ -13,6 +13,7 @@ const catalogSkuSchema = z.object({
   id: z.string().uuid(),
   companyId: z.string().uuid(),
   styleId: z.string().uuid(),
+  styleCode: z.string().optional(),
   colourCode: z.string().min(1),
   sizeCode: z.string().min(1),
 });
