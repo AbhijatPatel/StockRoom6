@@ -8,22 +8,25 @@ datasource db {
 }
 
 model StockMovement {
-  id            String          @id @default(uuid()) @db.Uuid
-  companyId     String          @map("company_id") @db.Uuid
-  skuId         String          @map("sku_id") @db.Uuid
-  siteId        String          @map("site_id") @db.Uuid
-  quantityDelta Int             @map("quantity_delta")
-  type          String          @db.VarChar(40)
-  reason        String          @db.VarChar(500)
-  userId        String          @map("user_id") @db.Uuid
-  occurredAt    DateTime        @default(now()) @map("occurred_at") @db.Timestamptz(6)
-  reversesId    String?         @map("reverses_id") @db.Uuid
-  reversalOf    StockMovement?  @relation("MovementReversal", fields: [companyId, reversesId], references: [companyId, id], onDelete: Restrict, onUpdate: Restrict)
-  reversals     StockMovement[] @relation("MovementReversal")
+  id             String          @id @default(uuid()) @db.Uuid
+  companyId      String          @map("company_id") @db.Uuid
+  skuId          String          @map("sku_id") @db.Uuid
+  siteId         String          @map("site_id") @db.Uuid
+  quantityDelta  Int             @map("quantity_delta")
+  type           String          @db.VarChar(40)
+  reason         String          @db.VarChar(500)
+  userId         String          @map("user_id") @db.Uuid
+  occurredAt     DateTime        @default(now()) @map("occurred_at") @db.Timestamptz(6)
+  reversesId     String?         @map("reverses_id") @db.Uuid
+  transferLineId String?         @map("transfer_line_id") @db.Uuid
+  reversalOf     StockMovement?  @relation("MovementReversal", fields: [companyId, reversesId], references: [companyId, id], onDelete: Restrict, onUpdate: Restrict)
+  reversals      StockMovement[] @relation("MovementReversal")
+  transferLine   TransferLine?   @relation(fields: [transferLineId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([companyId, id], map: "stock_movements_company_id_id_key")
   @@index([companyId, skuId, siteId, occurredAt], map: "stock_movements_company_sku_site_time_idx")
   @@index([companyId, reversesId], map: "stock_movements_company_reverses_idx")
+  @@index([companyId, transferLineId], map: "stock_movements_company_transfer_line_idx")
   @@map("stock_movements")
 }
 
@@ -64,17 +67,18 @@ model Transfer {
 }
 
 model TransferLine {
-  id                      String    @id @default(uuid()) @db.Uuid
-  companyId               String    @map("company_id") @db.Uuid
-  transferId              String    @map("transfer_id") @db.Uuid
-  skuId                   String    @map("sku_id") @db.Uuid
-  quantityDispatched      Int       @map("quantity_dispatched")
-  quantityReceived        Int?      @map("quantity_received")
-  shortfallReason         String?   @map("shortfall_reason") @db.VarChar(500)
-  shortfallManagerNote    String?   @map("shortfall_manager_note") @db.VarChar(500)
-  shortfallClosedAt       DateTime? @map("shortfall_closed_at") @db.Timestamptz(6)
-  shortfallClosedByUserId String?   @map("shortfall_closed_by_user_id") @db.Uuid
-  transfer                Transfer  @relation(fields: [companyId, transferId], references: [companyId, id], onDelete: Restrict, onUpdate: Restrict)
+  id                      String          @id @default(uuid()) @db.Uuid
+  companyId               String          @map("company_id") @db.Uuid
+  transferId              String          @map("transfer_id") @db.Uuid
+  skuId                   String          @map("sku_id") @db.Uuid
+  quantityDispatched      Int             @map("quantity_dispatched")
+  quantityReceived        Int?            @map("quantity_received")
+  shortfallReason         String?         @map("shortfall_reason") @db.VarChar(500)
+  shortfallManagerNote    String?         @map("shortfall_manager_note") @db.VarChar(500)
+  shortfallClosedAt       DateTime?       @map("shortfall_closed_at") @db.Timestamptz(6)
+  shortfallClosedByUserId String?         @map("shortfall_closed_by_user_id") @db.Uuid
+  transfer                Transfer        @relation(fields: [companyId, transferId], references: [companyId, id], onDelete: Restrict, onUpdate: Restrict)
+  movements               StockMovement[]
 
   @@unique([companyId, id], map: "transfer_lines_company_id_id_key")
   @@index([companyId, transferId], map: "transfer_lines_company_transfer_idx")
