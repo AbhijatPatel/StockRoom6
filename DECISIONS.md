@@ -39,6 +39,13 @@
 - Run stock-concurrency integration tests against PostgreSQL. CI starts a
   temporary PostgreSQL service and applies migrations before running tests.
 
+## 2026-12-10 — Link Movements to Transfer Lines
+
+- Add a nullable `transferLineId` foreign key to `StockMovement`. Non-transfer
+  movements remain unlinked; transfer movements can be traced to their line.
+- Keep the existing immutability trigger unchanged: it rejects movement
+  `UPDATE` and `DELETE` statements but does not block `INSERT`. Cover linked
+  insertion and both rejected mutations in the PostgreSQL integration test.
 ## 2026-12-09 — Link Movements to Transfer Lines
 
 - Add nullable `transferLineId` to `StockMovement`, with an indexed foreign key

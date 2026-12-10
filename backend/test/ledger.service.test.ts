@@ -110,6 +110,12 @@ describe("ledger service", () => {
     `;
 
     expect(persisted).toEqual([{ id: movementId, transferLineId }]);
+    await expect(
+      prisma.stockMovement.findUniqueOrThrow({
+        where: { id: movementId },
+        select: { transferLineId: true },
+      }),
+    ).resolves.toEqual({ transferLineId });
   });
 
   it("rejects a movement that would make on-hand stock negative", async () => {
