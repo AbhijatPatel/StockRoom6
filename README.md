@@ -212,7 +212,9 @@ docker compose down
 
 ## Team 6
 
-- Abhijat Patel
-- Shashank Kashyap
-- Tushar Ashok Popalghat
-- Kagithala Vishnu Sai
+| Member | Phase 1 module ownership |
+| --- | --- |
+| Abhijat Patel | Ledger, Transfers |
+| Shashank Kashyap | Counts, Live Updates |
+| Tushar Ashok Popalghat | Organisation, Data Loader |
+| Kagithala Vishnu Sai | Item Master, Receiving |
