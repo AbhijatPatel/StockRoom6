@@ -1,4 +1,8 @@
 import { PrismaClient, type Prisma, type StockMovement } from "@prisma/client";
+import {
+  toStockChangedEvent,
+  type IStockEventPublisher,
+} from "./stock-events.js";
 
 export interface MovementInput {
   companyId: string;
@@ -62,7 +66,14 @@ function assertMovementDetails(type: string, reason: string): void {
 }
 
 export class LedgerService {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(
+    private readonly prisma: PrismaClient,
+    private readonly stockEventPublisher?: IStockEventPublisher,
+  ) {}
+
+  async publishCommittedMovement(movement: StockMovement): Promise<void> {
+    await this.stockEventPublisher?.publishStockChanged(toStockChangedEvent(movement));
+  }
 
   async postMovement(
     tx: Prisma.TransactionClient,
@@ -168,7 +179,7 @@ export class LedgerService {
   ): Promise<StockMovement> {
     assertMovementDetails("REVERSAL", reason);
 
-    return this.prisma.$transaction(async (tx) => {
+    const reversal = await this.prisma.$transaction(async (tx) => {
       const [original] = await tx.$queryRaw<MovementForReversal[]>`
         SELECT
           "id",
@@ -211,5 +222,8 @@ export class LedgerService {
         reversesId: original.id,
       });
     });
+
+    await this.publishCommittedMovement(reversal);
+    return reversal;
   }
 }

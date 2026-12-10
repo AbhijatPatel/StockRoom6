@@ -25,7 +25,7 @@ change.
 | Stock reads | Company-scoped per-site balances, in-transit quantity, availability, and stock card |
 | Reliability | PostgreSQL tests cover reserved stock, tenant scope, running balances, and concurrent receipts |
 | Local infrastructure | Docker Compose provides PostgreSQL 16 and Redis 7 |
-| Next | Integrate verified JWT/catalogue/site owners, then build stock and transfer UI flows |
+| Next | Integrate verified auth/catalogue/site owners and connect live events to Socket.IO |
 
 ## Architecture
 
@@ -80,6 +80,7 @@ backend/
   test/                        API and PostgreSQL integration tests
 docs/
   system-design.md             Architecture, invariants, and delivery plan
+  acceptance-checklist.md      BRD section 12 tests and current evidence
 DECISIONS.md                   Recorded choices and client questions
 compose.yaml                   Local PostgreSQL and Redis
 .github/workflows/ci.yml       Prisma setup, tests, typecheck, and build
@@ -189,7 +190,7 @@ npm run build
 
 1. Build the stock grid and complete the catalogue/site listing integration.
 2. Replace development auth/catalog/site adapters with their owning modules.
-3. Add post-commit live stock events and connect the transfer/stock screens.
+3. Connect the post-commit publisher to Socket.IO and build the transfer/stock screens.
 4. Integrate organisation, item master, receiving, counts, and data loading
    through their owning modules.
 

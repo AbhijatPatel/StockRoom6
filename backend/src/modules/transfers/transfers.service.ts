@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { Prisma, Transfer } from "@prisma/client";
+import type { Prisma, StockMovement, Transfer } from "@prisma/client";
 import { AppError } from "../../middleware/errors.js";
 import {
   InsufficientStockError,
@@ -86,7 +86,10 @@ export class TransferService {
   private readonly ledger: LedgerService;
 
   constructor(private readonly dependencies: TransferDependencies) {
-    this.ledger = new LedgerService(dependencies.prisma);
+    this.ledger = new LedgerService(
+      dependencies.prisma,
+      dependencies.stockEventPublisher,
+    );
   }
 
   async dispatch(actor: AuthContext, input: DispatchTransferInput): Promise<Transfer> {
@@ -98,8 +101,10 @@ export class TransferService {
 
     const expandedLines = await this.expandLines(actor.companyId, input.lines);
 
+    let committed: { transfer: Transfer; movements: StockMovement[] };
     try {
-      return await this.dependencies.prisma.$transaction(async (tx) => {
+      committed = await this.dependencies.prisma.$transaction(async (tx) => {
+        const movements: StockMovement[] = [];
         const transfer = await tx.transfer.create({
           data: {
             companyId: actor.companyId,
@@ -122,7 +127,7 @@ export class TransferService {
             },
           });
           try {
-            await this.ledger.postMovement(tx, {
+            const movement = await this.ledger.postMovement(tx, {
               companyId: actor.companyId,
               skuId: line.skuId,
               siteId: input.fromSiteId,
@@ -132,6 +137,7 @@ export class TransferService {
               userId: actor.userId,
               transferLineId: transferLine.id,
             });
+            movements.push(movement);
           } catch (error) {
             if (error instanceof ReservedStockError) {
               throw new AppError(
@@ -151,10 +157,11 @@ export class TransferService {
           }
         }
 
-        return tx.transfer.findUniqueOrThrow({
+        const createdTransfer = await tx.transfer.findUniqueOrThrow({
           where: { id: transfer.id },
           include: { lines: true },
         });
+        return { transfer: createdTransfer, movements };
       });
     } catch (error) {
       if (error instanceof ReservedStockError) {
@@ -173,6 +180,11 @@ export class TransferService {
       }
       throw error;
     }
+
+    for (const movement of committed.movements) {
+      await this.ledger.publishCommittedMovement(movement);
+    }
+    return committed.transfer;
   }
 
   async receive(
@@ -182,7 +194,8 @@ export class TransferService {
   ): Promise<Transfer> {
     assertTransferRole(actor);
 
-    return this.dependencies.prisma.$transaction(async (tx) => {
+    const committed = await this.dependencies.prisma.$transaction(async (tx) => {
+      const movements: StockMovement[] = [];
       const transfer = await tx.transfer.findFirst({
         where: { id: transferId, companyId: actor.companyId },
         include: { lines: true },
@@ -292,7 +305,7 @@ export class TransferService {
           throw new AppError(409, "TRANSFER_LINE_CHANGED", "Transfer line could not be updated.");
         }
         if (actual.quantityReceived > 0) {
-          await this.ledger.postMovement(tx, {
+          const movement = await this.ledger.postMovement(tx, {
             companyId: actor.companyId,
             skuId: line.skuId,
             siteId: transfer.toSiteId,
@@ -302,14 +315,21 @@ export class TransferService {
             userId: actor.userId,
             transferLineId: line.id,
           });
+          movements.push(movement);
         }
       }
 
-      return tx.transfer.findUniqueOrThrow({
+      const receivedTransfer = await tx.transfer.findUniqueOrThrow({
         where: { id: transfer.id },
         include: { lines: true },
       });
+      return { transfer: receivedTransfer, movements };
     });
+
+    for (const movement of committed.movements) {
+      await this.ledger.publishCommittedMovement(movement);
+    }
+    return committed.transfer;
   }
 
   async close(actor: AuthContext, transferId: string): Promise<Transfer> {

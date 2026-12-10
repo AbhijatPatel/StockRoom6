@@ -181,9 +181,14 @@ describe("ledger service", () => {
       const movementCount = await prisma.stockMovement.count({
         where: key,
       });
+      const movementTotal = await prisma.stockMovement.aggregate({
+        where: key,
+        _sum: { quantityDelta: true },
+      });
 
       expect(balance.onHand).toBe(openingQuantity + 50);
       expect(movementCount).toBe(51);
+      expect(movementTotal._sum.quantityDelta).toBe(balance.onHand);
     },
     30_000,
   );

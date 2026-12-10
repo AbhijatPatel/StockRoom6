@@ -13,6 +13,9 @@
   available quantities by site; the stock card derives its running balance from
   ordered ledger movements. Until a style-wide catalogue listing is available,
   lookup includes variants with a saved balance or dispatched transfer.
+- Transfer dispatch, receipt, and reversal pass movements to the injected
+  publisher only after commit. The current server does not yet configure it;
+  authenticated Socket.IO rooms and wiring remain with the Live Updates owner.
 - The ledger service posts movements and balance changes transactionally;
   transfer lines link back to movements. Database triggers prevent movement
   updates and deletes.
@@ -51,7 +54,7 @@ flowchart LR
 | Express API | Authentication, tenant and site authorization, validation, and domain operations | Health, stock, and transfer APIs; development auth/catalogue adapters only |
 | PostgreSQL + Prisma | Company-scoped records and durable stock state | Ledger and transfer persistence, migrations, constraints, and triggers |
 | Redis + BullMQ | Durable background import work and scheduled jobs | Challan PDF queue/worker; durable PDF artifact storage is pending |
-| Socket.IO | Publish committed stock changes to authorized clients | Planned |
+| Socket.IO | Publish committed stock changes to authorized clients | Publisher interface defined; authenticated transport integration pending |
 
 ## Domain map
 
@@ -144,4 +147,5 @@ remain integrations or future work.
 
 The system map describes the target architecture. A passing test suite verifies
 the implemented code paths, not client acceptance or the workflows still marked
-pending.
+pending. See [the acceptance checklist](acceptance-checklist.md) for the BRD
+section 12 test-by-test evidence and gaps.

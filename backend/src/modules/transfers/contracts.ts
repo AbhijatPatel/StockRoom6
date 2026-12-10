@@ -1,5 +1,6 @@
 import type { Request } from "express";
 import type { PrismaClient } from "@prisma/client";
+import type { IStockEventPublisher } from "../ledger/stock-events.js";
 
 export type AppRole =
   | "administrator"
@@ -42,4 +43,5 @@ export interface TransferDependencies {
   prisma: PrismaClient;
   authContext: IAuthContext;
   catalog: ICatalogService;
+  stockEventPublisher?: IStockEventPublisher;
 }

@@ -26,10 +26,6 @@
 - When a transfer shortfall is closed, where should the missing pieces be
   accounted for? Until Nikhil confirms, closure records the reason and approval
   but posts no stock movement or inventory destination.
-- Which exact BRD requirement IDs and acceptance-test numbers apply to this
-  ledger work? The BRD section 12 and its R9-R13/R18-R20/R27-R29 mapping are not
-  present in the repository, so the mapping should not be guessed.
-
 ## 2026-12-08 — Ledger Service
 
 - Inject `PrismaClient` through `LedgerService` instead of creating a module
@@ -76,3 +72,14 @@
   current development artifact store is process-local; persistent production
   storage and human-readable site labels must be supplied by their owning
   modules before deployment.
+
+## 2026-12-10 — Post-commit Stock Events
+
+- Transfer dispatch, receipt, and reversal pass one stock-change event per
+  committed movement through an injected interface when supplied. Publishing
+  from inside the database transaction is prohibited.
+- The Socket.IO transport, authenticated company rooms, and server wiring
+  belong to the Live Updates integration and remain pending; the current server
+  does not yet configure a publisher.
+- The BRD section 12 acceptance mapping is tracked in
+  `docs/acceptance-checklist.md`; the source document is not committed.
