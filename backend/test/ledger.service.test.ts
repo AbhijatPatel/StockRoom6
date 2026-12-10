@@ -32,6 +32,86 @@ function stockKey() {
 }
 
 describe("ledger service", () => {
+  it("allows linked movement inserts but rejects updates and deletes", async () => {
+    const companyId = randomUUID();
+    const transferId = randomUUID();
+    const transferLineId = randomUUID();
+    const skuId = randomUUID();
+    const siteId = randomUUID();
+    const userId = randomUUID();
+    const movementId = randomUUID();
+
+    await prisma.transfer.create({
+      data: {
+        id: transferId,
+        companyId,
+        fromSiteId: siteId,
+        toSiteId: randomUUID(),
+        createdByUserId: userId,
+        lines: {
+          create: {
+            id: transferLineId,
+            skuId,
+            quantityDispatched: 1,
+          },
+        },
+      },
+    });
+
+    const inserted = await prisma.$queryRaw<Array<{ id: string }>>`
+      INSERT INTO "stock_movements" (
+        "id",
+        "company_id",
+        "sku_id",
+        "site_id",
+        "quantity_delta",
+        "type",
+        "reason",
+        "user_id",
+        "transfer_line_id"
+      )
+      VALUES (
+        ${movementId}::uuid,
+        ${companyId}::uuid,
+        ${skuId}::uuid,
+        ${siteId}::uuid,
+        -1,
+        'TRANSFER_OUT',
+        'transfer dispatch',
+        ${userId}::uuid,
+        ${transferLineId}::uuid
+      )
+      RETURNING "id"
+    `;
+
+    expect(inserted).toEqual([{ id: movementId }]);
+
+    await expect(
+      prisma.$executeRaw`
+        UPDATE "stock_movements"
+        SET "reason" = 'edited movement'
+        WHERE "id" = ${movementId}::uuid
+      `,
+    ).rejects.toThrow("append-only");
+
+    await expect(
+      prisma.$executeRaw`
+        DELETE FROM "stock_movements"
+        WHERE "id" = ${movementId}::uuid
+      `,
+    ).rejects.toThrow("append-only");
+
+    const persisted = await prisma.$queryRaw<
+      Array<{ id: string; transferLineId: string }>
+    >`
+      SELECT "id", "transfer_line_id" AS "transferLineId"
+      FROM "stock_movements"
+      WHERE "id" = ${movementId}::uuid
+    `;
+
+    expect(persisted).toEqual([{ id: movementId, transferLineId }]);
+  });
+
   it("rejects a movement that would make on-hand stock negative", async () => {
     const key = stockKey();
     const userId = randomUUID();
@@ -79,14 +159,16 @@ describe("ledger service", () => {
 
       await Promise.all(
         Array.from({ length: 50 }, () =>
-          prisma.$transaction((tx) =>
-            ledger.postMovement(tx, {
-              ...key,
-              quantityDelta: 1,
-              type: "RECEIPT",
-              reason: "parallel test entry",
-              userId,
-            }),
+          prisma.$transaction(
+            (tx) =>
+              ledger.postMovement(tx, {
+                ...key,
+                quantityDelta: 1,
+                type: "RECEIPT",
+                reason: "parallel test entry",
+                userId,
+              }),
+            { maxWait: 10_000, timeout: 30_000 },
           ),
         ),
       );
@@ -99,9 +181,14 @@ describe("ledger service", () => {
       const movementCount = await prisma.stockMovement.count({
         where: key,
       });
+      const movementTotal = await prisma.stockMovement.aggregate({
+        where: key,
+        _sum: { quantityDelta: true },
+      });
 
       expect(balance.onHand).toBe(openingQuantity + 50);
       expect(movementCount).toBe(51);
+      expect(movementTotal._sum.quantityDelta).toBe(balance.onHand);
     },
     30_000,
   );
@@ -124,14 +211,16 @@ describe("ledger service", () => {
 
       const results = await Promise.allSettled(
         Array.from({ length: 50 }, () =>
-          prisma.$transaction((tx) =>
-            ledger.postMovement(tx, {
-              ...key,
-              quantityDelta: -1,
-              type: "ADJUSTMENT",
-              reason: "concurrent stock use",
-              userId,
-            }),
+          prisma.$transaction(
+            (tx) =>
+              ledger.postMovement(tx, {
+                ...key,
+                quantityDelta: -1,
+                type: "ADJUSTMENT",
+                reason: "concurrent stock use",
+                userId,
+              }),
+            { maxWait: 10_000, timeout: 30_000 },
           ),
         ),
       );

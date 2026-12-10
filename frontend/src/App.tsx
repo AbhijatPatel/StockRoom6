@@ -1,4 +1,51 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { fetchStockByProduct, type StockRow } from "./api/stock";
+
+const SIZE_ORDER = ["S", "M", "L", "XL", "XXL"];
+const productIdPattern =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+interface SiteStockGroup {
+  siteId: string;
+  colours: string[];
+  sizes: string[];
+  knownVariants: Set<string>;
+  rowsByVariant: Map<string, StockRow>;
+}
+
+function compareSizes(left: string, right: string): number {
+  const leftIndex = SIZE_ORDER.indexOf(left);
+  const rightIndex = SIZE_ORDER.indexOf(right);
+  if (leftIndex === -1 && rightIndex === -1) return left.localeCompare(right);
+  if (leftIndex === -1) return 1;
+  if (rightIndex === -1) return -1;
+  return leftIndex - rightIndex;
+}
+
+function groupRowsBySite(rows: StockRow[]): SiteStockGroup[] {
+  const colours = [...new Set(rows.map((row) => row.colourCode))].sort();
+  const sizes = [...new Set(rows.map((row) => row.sizeCode))].sort(compareSizes);
+  const knownVariants = new Set(
+    rows.map((row) => `${row.colourCode}:${row.sizeCode}`),
+  );
+  const bySite = new Map<string, Map<string, StockRow>>();
+
+  for (const row of rows) {
+    const variants = bySite.get(row.siteId) ?? new Map<string, StockRow>();
+    variants.set(`${row.colourCode}:${row.sizeCode}`, row);
+    bySite.set(row.siteId, variants);
+  }
+
+  return [...bySite.entries()]
+    .map(([siteId, rowsByVariant]) => ({
+      siteId,
+      colours,
+      sizes,
+      knownVariants,
+      rowsByVariant,
+    }))
+    .sort((left, right) => left.siteId.localeCompare(right.siteId));
+}
 
 interface HealthState {
   status: string;
@@ -23,7 +70,14 @@ function isHealthState(value: unknown): value is HealthState {
 
 export default function App() {
   const [health, setHealth] = useState<HealthState | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [healthError, setHealthError] = useState<string | null>(null);
+  const [productId, setProductId] = useState("");
+  const [searchedProductId, setSearchedProductId] = useState<string | null>(null);
+  const [stockRows, setStockRows] = useState<StockRow[] | null>(null);
+  const [stockError, setStockError] = useState<string | null>(null);
+  const [stockLoading, setStockLoading] = useState(false);
+  const stockRequest = useRef<AbortController | null>(null);
+  const requestSequence = useRef(0);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -43,12 +97,12 @@ export default function App() {
         }
 
         setHealth(payload);
-        setError(null);
+        setHealthError(null);
       } catch (reason: unknown) {
         if (reason instanceof Error && reason.name === "AbortError") {
           return;
         }
-        setError(
+        setHealthError(
           reason instanceof Error ? reason.message : "The API is unavailable.",
         );
       }
@@ -58,10 +112,60 @@ export default function App() {
     return () => controller.abort();
   }, []);
 
+  useEffect(
+    () => () => stockRequest.current?.abort(),
+    [],
+  );
+
+  async function searchStock(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    stockRequest.current?.abort();
+    const requestId = ++requestSequence.current;
+    const normalizedId = productId.trim();
+
+    if (!productIdPattern.test(normalizedId)) {
+      setStockRows(null);
+      setSearchedProductId(null);
+      setStockError("Enter a valid product ID (UUID).");
+      setStockLoading(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    stockRequest.current = controller;
+    setStockLoading(true);
+    setStockError(null);
+    setStockRows(null);
+
+    try {
+      const rows = await fetchStockByProduct(normalizedId, controller.signal);
+      if (requestId !== requestSequence.current) return;
+      setStockRows(rows);
+      setSearchedProductId(normalizedId);
+    } catch (reason: unknown) {
+      if (controller.signal.aborted || requestId !== requestSequence.current) {
+        return;
+      }
+      setStockError(
+        reason instanceof Error ? reason.message : "The stock request failed.",
+      );
+    } finally {
+      if (requestId === requestSequence.current) {
+        setStockLoading(false);
+      }
+    }
+  }
+
+  const siteGroups = groupRowsBySite(stockRows ?? []);
+  const variantCount = new Set((stockRows ?? []).map((row) => row.skuId)).size;
+  const availableTotal = (stockRows ?? []).reduce(
+    (total, row) => total + row.available,
+    0,
+  );
   return (
     <div className="app-shell">
       <aside className="sidebar">
-        <a className="brand" href="#overview" aria-label="StockRoom overview">
+        <a className="brand" href="#stock" aria-label="StockRoom stock lookup">
           <span className="brand-mark" aria-hidden="true">
             S
           </span>
@@ -73,19 +177,18 @@ export default function App() {
 
         <div className="workspace-label">WORKSPACE</div>
         <nav className="primary-nav" aria-label="Main navigation">
-          <a className="nav-item active" href="#overview" aria-current="page">
+          <a className="nav-item" href="#overview">
             <span className="nav-icon" aria-hidden="true">
               ◫
             </span>
             Overview
           </a>
-          <span className="nav-item unavailable" aria-disabled="true">
+          <a className="nav-item active" href="#stock" aria-current="page">
             <span className="nav-icon" aria-hidden="true">
               ▦
             </span>
             Inventory
-            <span className="nav-badge">NEXT</span>
-          </span>
+          </a>
           <span className="nav-item unavailable" aria-disabled="true">
             <span className="nav-icon" aria-hidden="true">
               ↙
@@ -130,60 +233,66 @@ export default function App() {
           <div className="breadcrumb">
             <span>Workspace</span>
             <span className="breadcrumb-slash">/</span>
-            <strong>Overview</strong>
+            <strong>Inventory</strong>
           </div>
           <div
-            className={`service-status ${health ? "is-online" : error ? "is-offline" : "is-checking"}`}
+            className={`service-status ${health ? "is-online" : healthError ? "is-offline" : "is-checking"}`}
             role="status"
             aria-live="polite"
           >
             <span className="status-dot" />
-            {health ? "API connected" : error ? "API unavailable" : "Checking API"}
+            {health ? "API connected" : healthError ? "API unavailable" : "Checking API"}
           </div>
         </header>
 
-        <main id="overview" className="page-content">
+        <main id="stock" className="page-content stock-page">
           <section className="page-heading">
             <div>
-              <p className="eyebrow">STOCKROOM / INVENTORY CORE</p>
-              <h1>Know what you have.<br />Know where it is.</h1>
+              <p className="eyebrow">KASHVI APPAREL RETAIL / INVENTORY</p>
+              <h1>Stock, by colour, size and site.</h1>
               <p className="heading-copy">
-                A considered view of stock by item, variant, and location —
-                backed by a clear record of every movement.
+                Search a style ID to compare pieces on hand, in transit, held
+                or at the tailor across your sites.
               </p>
             </div>
             <div className="release-stamp">
-              <span className="stamp-top">FOUNDATION</span>
+              <span className="stamp-top">STOCK VIEW</span>
               <span className="stamp-bottom">PHASE 01</span>
               <span className="stamp-line" />
-              <span className="stamp-caption">IN PROGRESS</span>
+              <span className="stamp-caption">READ ONLY</span>
             </div>
           </section>
 
-          <section className="summary-row" aria-label="Inventory summary">
+          <section id="overview" className="summary-row" aria-label="Inventory summary">
             <article className="summary-card">
-              <div className="summary-label">ITEM VARIANTS</div>
-              <div className="summary-value">—</div>
-              <div className="summary-foot">Catalog not connected</div>
+              <div className="summary-label">SKU VARIANTS</div>
+              <div className="summary-value">{stockRows ? variantCount : "—"}</div>
+              <div className="summary-foot">
+                {stockRows ? "In this style" : "Search a style to begin"}
+              </div>
             </article>
             <article className="summary-card">
               <div className="summary-label">AVAILABLE UNITS</div>
-              <div className="summary-value">—</div>
-              <div className="summary-foot">Waiting for stock data</div>
+              <div className="summary-value">{stockRows ? availableTotal : "—"}</div>
+              <div className="summary-foot">
+                {stockRows ? "Across listed sites" : "Not loaded"}
+              </div>
             </article>
             <article className="summary-card">
-              <div className="summary-label">LOCATIONS</div>
-              <div className="summary-value">—</div>
-              <div className="summary-foot">No sites configured yet</div>
+              <div className="summary-label">SITES SHOWN</div>
+              <div className="summary-value">{stockRows ? siteGroups.length : "—"}</div>
+              <div className="summary-foot">
+                {stockRows ? "Sites with a stock record" : "Not loaded"}
+              </div>
             </article>
             <article className="summary-card summary-card-accent">
               <div className="summary-label">SERVICE CHECK</div>
               <div className="service-copy">
-                <span className={`status-dot ${health ? "dot-online" : error ? "dot-offline" : ""}`} />
-                <strong>{health ? "Responding" : error ? "Not reachable" : "Checking"}</strong>
+                <span className={`status-dot ${health ? "dot-online" : healthError ? "dot-offline" : ""}`} />
+                <strong>{health ? "Responding" : healthError ? "Not reachable" : "Checking"}</strong>
               </div>
               <div className="summary-foot">
-                {health ? health.service : error ?? "Waiting for API response"}
+                {health ? health.service : healthError ?? "Waiting for API response"}
               </div>
             </article>
           </section>
@@ -193,32 +302,144 @@ export default function App() {
               <div className="panel-heading">
                 <div>
                   <p className="eyebrow">STOCK POSITION</p>
-                  <h2>Inventory overview</h2>
+                  <h2>Search by product ID</h2>
                 </div>
-                <span className="quiet-tag">LIVE VIEW · NOT CONNECTED</span>
+                <span className="quiet-tag">READ-ONLY STOCK</span>
               </div>
 
-              <div className="table-head" aria-hidden="true">
-                <span>ITEM / VARIANT</span>
-                <span>LOCATION</span>
-                <span>ON HAND</span>
-                <span>AVAILABLE</span>
-              </div>
-              <div className="empty-state">
-                <div className="empty-illustration" aria-hidden="true">
-                  <span className="box box-back" />
-                  <span className="box box-front" />
-                  <span className="box-line" />
+              <form className="stock-search" onSubmit={(event) => void searchStock(event)}>
+                <label htmlFor="product-id">Product ID (UUID)</label>
+                <div className="stock-search-controls">
+                  <input
+                    id="product-id"
+                    autoComplete="off"
+                    inputMode="text"
+                    placeholder="Enter the style's product ID"
+                    value={productId}
+                    onChange={(event) => setProductId(event.target.value)}
+                  />
+                  <button type="submit" disabled={stockLoading}>
+                    {stockLoading ? "Searching..." : "Search stock"}
+                  </button>
                 </div>
-                <h3>No stock to show yet</h3>
-                <p>
-                  The project foundation is ready. Inventory will appear here
-                  once the catalog and stock ledger are connected.
+                <p className="search-help">
+                  Use a product ID from the catalogue. This screen does not
+                  change stock.
                 </p>
-                <span className="empty-state-note">
-                  Nothing here is sample or client data.
-                </span>
-              </div>
+              </form>
+
+              {stockError && (
+                <p className="stock-error" role="alert">
+                  {stockError}
+                </p>
+              )}
+              {stockLoading && (
+                <p className="stock-loading" role="status">
+                  Loading stock...
+                </p>
+              )}
+              {stockRows && !stockLoading && (
+                <section className="stock-results" aria-label="Stock results">
+                  <div className="stock-result-heading">
+                    <div>
+                      <p className="eyebrow">STYLE</p>
+                      <h3>{stockRows[0]?.styleCode ?? "Stock results"}</h3>
+                      <p className="product-id-caption">
+                        Product ID: <code>{searchedProductId}</code>
+                      </p>
+                    </div>
+                    <span className="stock-row-count">
+                      {stockRows.length} SKU/site rows
+                    </span>
+                  </div>
+
+                  <p className="stock-metric-key">
+                    Each size cell shows: On hand / In transit / On hold / At
+                    tailor / Available
+                  </p>
+
+                  {siteGroups.length > 0 ? (
+                    <div className="site-stock-list">
+                      {siteGroups.map((site) => (
+                        <article className="site-stock-card" key={site.siteId}>
+                          <header className="site-stock-heading">
+                            <h4 title={site.siteId}>
+                              Site ID {site.siteId.slice(0, 8)}
+                            </h4>
+                            <span>Read only</span>
+                          </header>
+                          <div className="stock-grid-scroll">
+                            <table className="stock-grid">
+                              <caption className="visually-hidden">
+                                Colour and size stock grid for site {site.siteId}.
+                                Cell values are on hand, in transit, on hold,
+                                at tailor, and available.
+                              </caption>
+                              <thead>
+                                <tr>
+                                  <th scope="col">Colour</th>
+                                  {site.sizes.map((size) => (
+                                    <th scope="col" key={size}>{size}</th>
+                                  ))}
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {site.colours.map((colour) => (
+                                  <tr key={colour}>
+                                    <th scope="row">{colour}</th>
+                                    {site.sizes.map((size) => {
+                                      const variantKey = `${colour}:${size}`;
+                                      const row = site.rowsByVariant.get(variantKey);
+                                      if (!site.knownVariants.has(variantKey)) {
+                                        return (
+                                          <td key={size}>
+                                            <span
+                                              className="stock-cell-values"
+                                              aria-label={`${colour} ${size}: no SKU configured`}
+                                            >
+                                              —
+                                            </span>
+                                          </td>
+                                        );
+                                      }
+                                      const values = [
+                                        row?.on_hand ?? 0,
+                                        row?.in_transit ?? 0,
+                                        row?.on_hold ?? 0,
+                                        row?.at_tailor ?? 0,
+                                        row?.available ?? 0,
+                                      ];
+
+                                      return (
+                                        <td key={size}>
+                                          <span
+                                            className="stock-cell-values"
+                                            aria-label={`${colour} ${size}: on hand ${values[0]}, in transit ${values[1]}, on hold ${values[2]}, at tailor ${values[3]}, available ${values[4]}`}
+                                          >
+                                            {values.join("/")}
+                                          </span>
+                                        </td>
+                                      );
+                                    })}
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        </article>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="stock-empty">
+                      <h4>No stock records for this style</h4>
+                      <p>
+                        No site balance or dispatched transfer was found for
+                        this product.
+                      </p>
+                    </div>
+                  )}
+                </section>
+              )}
             </article>
 
             <aside className="side-panels">
@@ -240,8 +461,8 @@ export default function App() {
                 <div className="connection-icon" aria-hidden="true">↗</div>
                 <div>
                   <p className="eyebrow">BACKEND</p>
-                  <h3>{health ? "Connected" : error ? "Connection needed" : "Checking connection"}</h3>
-                  <p>{health ? "Health endpoint responded successfully." : error ?? "The API check is in progress."}</p>
+                  <h3>{health ? "Connected" : healthError ? "Connection needed" : "Checking connection"}</h3>
+                  <p>{health ? "Health endpoint responded successfully." : healthError ?? "The API check is in progress."}</p>
                 </div>
               </article>
             </aside>
@@ -281,7 +502,7 @@ export default function App() {
 
           <footer className="page-footer">
             <span>StockRoom <span className="footer-separator">/</span> Inventory Core</span>
-            <span>Local development preview · No inventory data loaded</span>
+            <span>{stockRows ? "Company-scoped view · Read only" : "Local development preview"}</span>
           </footer>
         </main>
       </div>
