@@ -18,7 +18,7 @@ change.
 
 | Area | Current status |
 | --- | --- |
-| Web | React 18, TypeScript, and Vite starter with an API health view |
+| Web | React 18, TypeScript, and Vite stock lookup grid with API status |
 | API | Node.js 22, Express, health route, and tenant/site-scoped transfer routes |
 | Stock ledger | Transactional movements, reversals, opening movements, and transfer-line audit links |
 | Transfers | Set expansion, availability checks, receive-once, shortfall closure, and challan jobs |
@@ -188,9 +188,9 @@ npm run build
 
 ## Roadmap
 
-1. Build the stock grid and complete the catalogue/site listing integration.
+1. Complete catalogue/site listing integration and replace temporary site IDs with site names.
 2. Replace development auth/catalog/site adapters with their owning modules.
-3. Connect the post-commit publisher to Socket.IO and build the transfer/stock screens.
+3. Connect live stock updates to the grid and build the transfer screens.
 4. Integrate organisation, item master, receiving, counts, and data loading
    through their owning modules.
 

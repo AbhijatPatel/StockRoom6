@@ -5,7 +5,8 @@
 
 ## Current implementation
 
-- The React 18/Vite app is still a starter with an API health view.
+- The React 18/Vite app provides a read-only stock lookup grid and API health
+  status; receiving, transfer, count, and import screens remain pending.
 - The Express API provides a JSON health route, consistent error handling,
   company-scoped stock reads, transfer dispatch/receipt/closure routes, and
   challan job/PDF routes.
@@ -27,8 +28,8 @@
   challan PDF generation. The development artifact store is process-local.
 - The local server's auth and catalogue adapters are development-only.
   Production startup fails until verified JWT, catalogue, organisation, and
-  site adapters are supplied. Socket.IO events and the stock and transfer
-  screens are not implemented yet.
+  site adapters are supplied. The transfer screens and authenticated live
+  updates are not implemented yet.
 
 ## Target architecture
 
@@ -50,7 +51,7 @@ flowchart LR
 
 | Component | Responsibility | Status |
 | --- | --- | --- |
-| React web app | Variant and location views; receiving, transfers, counts, and import review | Starter page and API status only |
+| React web app | Variant and location views; receiving, transfers, counts, and import review | Stock grid and API status; remaining workflows pending |
 | Express API | Authentication, tenant and site authorization, validation, and domain operations | Health, stock, and transfer APIs; development auth/catalogue adapters only |
 | PostgreSQL + Prisma | Company-scoped records and durable stock state | Ledger and transfer persistence, migrations, constraints, and triggers |
 | Redis + BullMQ | Durable background import work and scheduled jobs | Challan PDF queue/worker; durable PDF artifact storage is pending |
@@ -141,7 +142,7 @@ remain integrations or future work.
 | Tenant and catalogue | Verified company-scoped identity and variant master | Production adapters pending; stock and transfer tests cover tenant isolation |
 | Stock ledger | Transactional movement service and balance projection | Implemented; append-only and balance invariants are tested |
 | Transfers | Guarded dispatch, receive-once, shortfall closure, and challans | Implemented behind development adapters; workflow and concurrency tests exist |
-| Stock lookup | Company-scoped per-site balances, transit, allocations, and stock card | Implemented; full catalogue/site listing integration and UI pending |
+| Stock lookup | Company-scoped per-site balances, transit, allocations, and stock card | API and read-only grid implemented; full catalogue/site labels pending |
 | Import | Background job, idempotency, per-row report | Pending |
 | Live updates | Authenticated company-scoped Socket.IO events | Pending |
 
