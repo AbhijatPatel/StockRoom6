@@ -1,60 +1,142 @@
 # StockRoom
 
-StockRoom is an inventory management project under development. This repo
-holds the API and web app, along with the services used for local development.
+**Multi-company stock control for Kashvi Apparel Retail**
 
-## Current state
+StockRoom is being built for a seven-site operation in Indore: five stores, one
+outlet, and one godown. Its core design treats stock as pieces at a
+company/SKU/site, with an auditable movement ledger behind every quantity
+change.
 
-The API currently has a `/health` endpoint, and the frontend is a starter page.
-PostgreSQL and Redis are available through Docker Compose, but the app is not
-connected to them yet.
+> **Project status:** active development. The transactional ledger, transfer
+> dispatch/receipt/closure APIs, asynchronous challan PDFs, and company-scoped
+> stock reads are implemented behind replaceable auth and catalogue interfaces.
+> Real identity/catalogue owners, frontend workflows, and live updates remain
+> in progress. This repository does not contain client stock dumps or
+> confidential business documents.
 
-## Project layout
+## At a glance
 
-- `backend/` - Node.js 22 API written in TypeScript.
-- `frontend/` - React 18 and TypeScript application, served with Vite.
-- `compose.yaml` - local PostgreSQL and Redis services.
-
-## Phase 1 Module Ownership
-
-| Module | Owner |
+| Area | Current status |
 | --- | --- |
-| Counts | Shashank Kashyap |
-| Live Updates | Shashank Kashyap |
-| Organisation | Tushar Ashok Popalghat |
-| Data Loader | Tushar Ashok Popalghat |
-| Item Master | KV |
-| Receiving | KV |
-| Ledger | Abhijat Patel |
-| Transfers | Abhijat Patel |
+| Web | React 18, TypeScript, and Vite stock lookup grid with API status |
+| API | Node.js 22, Express, health route, and tenant/site-scoped transfer routes |
+| Stock ledger | Transactional movements, reversals, opening movements, and transfer-line audit links |
+| Transfers | Set expansion, availability checks, receive-once, shortfall closure, and challan jobs |
+| Stock reads | Company-scoped per-site balances, in-transit quantity, availability, and stock card |
+| Reliability | PostgreSQL tests cover reserved stock, tenant scope, running balances, and concurrent receipts |
+| Local infrastructure | Docker Compose provides PostgreSQL 16 and Redis 7 |
+| Next | Integrate verified auth/catalogue/site owners and connect live events to Socket.IO |
 
-## Prerequisites
+## Architecture
 
-- Node.js 22.x and npm.
-- Docker Desktop with Docker Compose, running on your machine.
+The image below shows the **target architecture** from the
+[system design](docs/system-design.md). Stock and transfer routes and a BullMQ
+challan worker are wired through interfaces. Real JWT, catalogue, organisation,
+and site-directory owners are not yet merged; production startup fails closed
+until those adapters replace the development mocks.
 
-The `.nvmrc` file records the expected Node.js major version. If you use
-nvm-windows, install and select Node.js 22 with `nvm install 22` and `nvm use 22`.
+![StockRoom target architecture: staff browser, React web app, Node.js API, PostgreSQL, Redis, and background workers](docs/images/stockroom-architecture.png)
 
-## Start the project
+For the detailed module map, invariants, and delivery sequence, read
+[docs/system-design.md](docs/system-design.md). The [interactive architecture
+map](.archify/architecture-stockroom-inventory-core-20261206-1557/stockroom-inventory-core.html)
+shows the same system boundary visually.
 
-From the repository root, install the workspace dependencies:
+### Core design principles
 
-```powershell
-npm install
+- **Stock is tracked by style, colour, and size.** A SKU is one style/colour/
+  size variant at a site. Goods received as sets expand by their fixed size
+  ratio into individual pieces; a set is not a separate on-hand unit.
+- **The ledger is the audit trail.** `stock_movement` rows are append-only;
+  corrections use reversal movements.
+- **Balances are a projection.** Conditional updates prevent a movement from
+  making on-hand stock negative or consuming pieces held for a customer or at
+  the tailor.
+- **Tenant boundaries are explicit.** Ledger reads and writes include
+  `companyId`; authenticated routes will derive it from verified user context.
+- **Transfers are two-step.** Dispatch moves stock into transit; receipt is a
+  separate confirmation. The API also records shortfalls and closes them
+  without assigning missing stock to an unconfirmed destination.
+- **Availability excludes customer holds and tailor pieces.** Those pieces
+  remain visible in stock records but cannot be sold or transferred while
+  allocated.
+
+The database constraint, append-only trigger, and ledger posting service
+implement the stock invariants today. The remaining principles describe the
+target system and are not claims that those workflows are already complete.
+
+## Repository map
+
+```text
+frontend/
+  src/                         React app and styles
+backend/
+  prisma/
+    schema.prisma              Ledger and transfer models
+    migrations/                PostgreSQL constraints and triggers
+  src/
+    modules/ledger/             Transactional stock movement service
+    modules/transfers/          Dispatch, receipt, shortfall, and challan jobs
+  test/                        API and PostgreSQL integration tests
+docs/
+  system-design.md             Architecture, invariants, and delivery plan
+  acceptance-checklist.md      BRD section 12 tests and current evidence
+DECISIONS.md                   Recorded choices and client questions
+compose.yaml                   Local PostgreSQL and Redis
+.github/workflows/ci.yml       Prisma setup, tests, typecheck, and build
 ```
 
-Start PostgreSQL and Redis:
+The root `package.json` and `package-lock.json` manage `backend/` and
+`frontend/` as npm workspaces.
+
+## Get started (PowerShell)
+
+### Requirements
+
+- Node.js 22.x and npm (see the [root package.json](package.json) for the version requirement)
+- Docker Desktop with Docker Compose
+- Git
+
+Clone the repository and install dependencies from its root:
 
 ```powershell
-docker compose up -d
+git clone https://github.com/AbhijatPatel/StockRoom6.git
+Set-Location StockRoom6
+npm ci
+```
+
+Create a local environment file only if you do not already have one. The
+committed template contains variable names only; fill in local values without
+committing `.env`.
+
+```powershell
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+notepad .env
+```
+
+Start the local services and wait until they report `healthy`:
+
+```powershell
+docker compose up -d postgres redis
 docker compose ps
 ```
 
-Both services include health checks. Wait for their status to show `healthy`
-before relying on them.
+Set `DATABASE_URL` in the current PowerShell session to match your local
+PostgreSQL settings, then generate the client and apply the checked-in
+migrations:
 
-Run each app in its own PowerShell terminal, from the repository root:
+```powershell
+$env:DATABASE_URL = "postgresql://<user>:<password>@localhost:5432/stockroom"
+npm run prisma:generate --workspace backend
+npm run prisma:migrate --workspace backend
+```
+
+Replace the URL placeholders with your local credentials. The credentials in
+`compose.yaml` are development-only and must never be reused in production.
+If port `5432` is already occupied, set `POSTGRES_PORT` and use the same port
+in `DATABASE_URL`.
+
+Run the API and web app in separate terminals from the repository root:
 
 ```powershell
 npm run dev:backend
@@ -64,50 +146,75 @@ npm run dev:backend
 npm run dev:frontend
 ```
 
-The frontend is at <http://localhost:5173>. The API health endpoint is
-<http://localhost:3001/health> and returns `{"status":"ok"}` when the backend
-is running.
+Open [http://localhost:5173](http://localhost:5173). The implemented health
+endpoint is [http://localhost:3001/api/v1/health](http://localhost:3001/api/v1/health).
 
-## Local services
+## Stock read API
 
-| Service | Address | Development credentials |
-| --- | --- | --- |
-| PostgreSQL | `localhost:5432` | Database: `stockroom`; user: `stockroom`; password: `stockroom_dev` |
-| Redis | `localhost:6379` | No password |
+- `GET /api/v1/stock?productId=<style-id>` returns colour/size rows by site,
+  including `on_hand`, `in_transit`, `on_hold`, `at_tailor`, and `available`.
+- `GET /api/v1/stock/<sku-id>/card?siteId=<site-id>` returns ledger movements
+  with their running balance.
 
-These credentials are for local development only. Do not use them in a
-deployed environment.
+The company scope comes from the authenticated server context, never from a
+query parameter. Until the catalogue owner provides a style-wide SKU listing,
+the lookup includes variants with a saved balance or dispatched transfer.
 
-If another service is already using PostgreSQL's default host port `5432`,
-choose a free port before starting Compose. For example, in PowerShell:
+## Transfer API foundation
+
+The backend exposes dispatch, receipt, shortfall closure, challan-job status,
+and PDF routes under `/api/v1/transfers`. Dispatch expands active sets using
+their stored colour/size ratio; receipt records actual quantities and rejects
+over-receipt or a second receive.
+
+The local server uses the environment-fed development auth context and
+in-memory catalogue adapter shown in `.env.example`. Set all `DEV_AUTH_*`
+values together to make transfer routes available locally. Production startup
+is blocked until verified JWT, catalogue, and site adapters are supplied.
+Development challan PDFs are kept in process memory and are lost when the
+backend stops; durable artifact storage is still an integration task.
+
+## Test and build
+
+The integration tests require PostgreSQL, Redis, and the migrations above.
+GitHub Actions starts both services, applies migrations, then runs the same
+checks:
 
 ```powershell
-$env:POSTGRES_PORT = "5433"
-docker compose up -d
-```
-
-PostgreSQL will then be available at `localhost:5433`; its port inside the
-Compose network remains `5432`. The environment variable applies to the
-current PowerShell session.
-
-## Build
-
-Build both workspaces from the repository root:
-
-```powershell
+npm run typecheck
+npm test
 npm run build
 ```
 
-## Stop local services
+## Roadmap
 
-Stop the containers but keep their data volumes:
+1. Complete catalogue/site listing integration and replace temporary site IDs with site names.
+2. Replace development auth/catalog/site adapters with their owning modules.
+3. Connect live stock updates to the grid and build the transfer screens.
+4. Integrate organisation, item master, receiving, counts, and data loading
+   through their owning modules.
+
+See [DECISIONS.md](DECISIONS.md) for recorded design choices and questions
+that need client confirmation.
+
+## Contributing and data safety
+
+Work on a `task/<name>` branch and open a pull request for teammate review.
+Never commit `.env`, credentials, tokens, client stock files, or confidential
+BRD documents. `.gitignore` excludes local environment files and generated
+artifacts; `.env.example` documents variable names without secret values.
+
+Stop local containers while keeping their data:
 
 ```powershell
 docker compose down
 ```
 
-To also delete the PostgreSQL and Redis data stored in the Compose volumes:
+## Team 6
 
-```powershell
-docker compose down --volumes
-```
+| Member | Phase 1 module ownership |
+| --- | --- |
+| Abhijat Patel | Ledger, Transfers |
+| Shashank Kashyap | Counts, Live Updates |
+| Tushar Ashok Popalghat | Organisation, Data Loader |
+| Kagithala Vishnu Sai | Item Master, Receiving |

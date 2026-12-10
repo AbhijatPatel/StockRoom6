@@ -1,0 +1,408 @@
+import { randomUUID } from "node:crypto";
+import { resolve } from "node:path";
+import dotenv from "dotenv";
+import { PrismaClient } from "@prisma/client";
+import request from "supertest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { createApp } from "../src/app.js";
+import type {
+  AuthContext,
+  CatalogSku,
+  ICatalogService,
+} from "../src/modules/transfers/contracts.js";
+
+dotenv.config({ path: resolve(process.cwd(), "..", ".env") });
+
+const prisma = new PrismaClient();
+
+function actor(
+  companyId: string,
+  siteIds: string[],
+  role: AuthContext["role"] = "store_manager",
+): AuthContext {
+  return {
+    companyId,
+    userId: randomUUID(),
+    role,
+    siteIds,
+  };
+}
+
+function catalogFor(skus: CatalogSku[]): ICatalogService {
+  return {
+    findSku: vi.fn(async (companyId: string, skuId: string) =>
+      skus.find((sku) => sku.companyId === companyId && sku.id === skuId) ?? null,
+    ),
+    findSkusForStyleSizes: vi.fn(async (
+      companyId: string,
+      styleId: string,
+      colourCode: string,
+      sizeCodes: string[],
+    ) =>
+      sizeCodes.flatMap((sizeCode) => {
+        const sku = skus.find(
+          (item) =>
+            item.companyId === companyId &&
+            item.styleId === styleId &&
+            item.colourCode === colourCode &&
+            item.sizeCode === sizeCode,
+        );
+        return sku ? [sku] : [];
+      }),
+    ),
+  };
+}
+
+beforeAll(async () => {
+  await prisma.$connect();
+});
+
+afterAll(async () => {
+  await prisma.$disconnect();
+});
+
+describe("transfer API", () => {
+  it("does not expose another company's transfer", async () => {
+    const companyId = randomUUID();
+    const foreignCompanyId = randomUUID();
+    const fromSiteId = randomUUID();
+    const toSiteId = randomUUID();
+    const skuId = randomUUID();
+    const userId = randomUUID();
+    const transfer = await prisma.transfer.create({
+      data: {
+        companyId,
+        fromSiteId,
+        toSiteId,
+        createdByUserId: userId,
+        lines: { create: { skuId, quantityDispatched: 1 } },
+      },
+    });
+    const app = createApp({
+      prisma,
+      authContext: { resolve: async () => actor(foreignCompanyId, [toSiteId]) },
+      catalog: catalogFor([]),
+    });
+
+    const response = await request(app)
+      .post(`/api/v1/transfers/${transfer.id}/receive`)
+      .send({
+        lines: [
+          {
+            transferLineId: (
+              await prisma.transferLine.findFirstOrThrow({
+                where: { transferId: transfer.id },
+                select: { id: true },
+              })
+            ).id,
+            quantityReceived: 1,
+          },
+        ],
+      });
+
+    expect(response.status).toBe(404);
+  });
+
+  it("rejects dispatch that would consume held or tailor stock", async () => {
+    const companyId = randomUUID();
+    const fromSiteId = randomUUID();
+    const toSiteId = randomUUID();
+    const skuId = randomUUID();
+    const sku = { id: skuId, companyId, styleId: randomUUID(), colourCode: "RED", sizeCode: "M" };
+    const user = actor(companyId, [fromSiteId, toSiteId]);
+    await prisma.stockBalance.create({
+      data: { companyId, skuId, siteId: fromSiteId, onHand: 10, onHold: 3, atTailor: 2 },
+    });
+    const app = createApp({
+      prisma,
+      authContext: { resolve: async () => user },
+      catalog: catalogFor([sku]),
+    });
+
+    const response = await request(app)
+      .post("/api/v1/transfers")
+      .send({ fromSiteId, toSiteId, lines: [{ skuId, quantity: 6 }] });
+
+    expect(response.status).toBe(409);
+    expect(response.body.error.code).toBe("STOCK_HELD_OR_AT_TAILOR");
+    await expect(
+      prisma.transfer.count({ where: { companyId, fromSiteId, toSiteId } }),
+    ).resolves.toBe(0);
+  });
+
+  it("expands complete sets into SKU movements and rejects an incomplete set", async () => {
+    const companyId = randomUUID();
+    const fromSiteId = randomUUID();
+    const toSiteId = randomUUID();
+    const user = actor(companyId, [fromSiteId, toSiteId]);
+    const styleId = randomUUID();
+    const sizes = ["S", "M", "L", "XL", "XXL"];
+    const ratio = { S: 1, M: 2, L: 2, XL: 2, XXL: 1 };
+    const skus = sizes.map((sizeCode) => ({
+      id: randomUUID(),
+      companyId,
+      styleId,
+      colourCode: "NAVY",
+      sizeCode,
+    }));
+    const set = await prisma.setDefinition.create({
+      data: {
+        companyId,
+        styleId,
+        code: "RATIO-8",
+        name: "Ratio set",
+        sizeRatio: ratio,
+      },
+    });
+    await prisma.stockBalance.createMany({
+      data: skus.map((sku) => ({
+        companyId,
+        skuId: sku.id,
+        siteId: fromSiteId,
+        onHand: (ratio[sku.sizeCode as keyof typeof ratio] ?? 0) * 2,
+      })),
+    });
+    const app = createApp({
+      prisma,
+      authContext: { resolve: async () => user },
+      catalog: catalogFor(skus),
+    });
+
+    const completeSetResponse = await request(app)
+      .post("/api/v1/transfers")
+      .send({
+        fromSiteId,
+        toSiteId,
+        lines: [{ setDefinitionId: set.id, colourCode: "NAVY", setCount: 2 }],
+      });
+
+    expect(completeSetResponse.status).toBe(201);
+    expect(completeSetResponse.body.status).toBe("DISPATCHED");
+    const lines = await prisma.transferLine.findMany({
+      where: { transferId: completeSetResponse.body.id },
+      orderBy: { skuId: "asc" },
+    });
+    expect(lines).toHaveLength(5);
+    expect(lines.reduce((sum, line) => sum + line.quantityDispatched, 0)).toBe(16);
+    expect(lines[0].setSnapshot).toMatchObject({
+      setCode: "RATIO-8",
+      setCount: 2,
+      colourCode: "NAVY",
+      sizeRatio: ratio,
+    });
+    expect(await prisma.stockMovement.count({
+      where: { companyId, type: "TRANSFER_OUT", transferLineId: { in: lines.map((line) => line.id) } },
+    })).toBe(5);
+
+    const brokenStyleId = randomUUID();
+    const brokenSkus = sizes.map((sizeCode) => ({
+      id: randomUUID(),
+      companyId,
+      styleId: brokenStyleId,
+      colourCode: "NAVY",
+      sizeCode,
+    }));
+    const incompleteSet = await prisma.setDefinition.create({
+      data: {
+        companyId,
+        styleId: brokenStyleId,
+        code: "BROKEN-STOCK",
+        name: "Incomplete set stock",
+        sizeRatio: ratio,
+      },
+    });
+    await prisma.stockBalance.createMany({
+      data: brokenSkus.map((sku) => ({
+        companyId,
+        skuId: sku.id,
+        siteId: fromSiteId,
+        onHand: (ratio[sku.sizeCode as keyof typeof ratio] ?? 0) - (sku.sizeCode === "XL" ? 1 : 0),
+      })),
+    });
+    const brokenApp = createApp({
+      prisma,
+      authContext: { resolve: async () => user },
+      catalog: catalogFor([...skus, ...brokenSkus]),
+    });
+    const brokenResponse = await request(brokenApp)
+      .post("/api/v1/transfers")
+      .send({
+        fromSiteId,
+        toSiteId,
+        lines: [{ setDefinitionId: incompleteSet.id, colourCode: "NAVY", setCount: 1 }],
+      });
+
+    expect(brokenResponse.status).toBe(409);
+    expect(brokenResponse.body.error.code).toBe("INCOMPLETE_SET");
+    expect(await prisma.transfer.count({ where: { companyId, fromSiteId, toSiteId } })).toBe(1);
+  });
+
+  it("allows only one successful receive (acceptance test 6)", async () => {
+    const companyId = randomUUID();
+    const fromSiteId = randomUUID();
+    const toSiteId = randomUUID();
+    const skuId = randomUUID();
+    const sku = { id: skuId, companyId, styleId: randomUUID(), colourCode: "BLACK", sizeCode: "L" };
+    const user = actor(companyId, [fromSiteId, toSiteId]);
+    await prisma.stockBalance.create({
+      data: { companyId, skuId, siteId: fromSiteId, onHand: 4 },
+    });
+    const app = createApp({
+      prisma,
+      authContext: { resolve: async () => user },
+      catalog: catalogFor([sku]),
+    });
+    const dispatched = await request(app)
+      .post("/api/v1/transfers")
+      .send({ fromSiteId, toSiteId, lines: [{ skuId, quantity: 4 }] });
+    expect(dispatched.status).toBe(201);
+    const line = await prisma.transferLine.findFirstOrThrow({
+      where: { transferId: dispatched.body.id },
+    });
+
+    const responses = await Promise.all([
+      request(app)
+        .post(`/api/v1/transfers/${dispatched.body.id}/receive`)
+        .send({ lines: [{ transferLineId: line.id, quantityReceived: 4 }] }),
+      request(app)
+        .post(`/api/v1/transfers/${dispatched.body.id}/receive`)
+        .send({ lines: [{ transferLineId: line.id, quantityReceived: 4 }] }),
+    ]);
+
+    expect(responses.map((response) => response.status).sort()).toEqual([200, 409]);
+    expect(
+      responses.find((response) => response.status === 409)?.body.error.code,
+    ).toBe("TRANSFER_ALREADY_RECEIVED");
+    expect(
+      await prisma.stockMovement.count({
+        where: { companyId, type: "TRANSFER_IN", transferLineId: line.id },
+      }),
+    ).toBe(1);
+  });
+
+  it("requires a reason and a manager note for shortfall above one per fifty", async () => {
+    const companyId = randomUUID();
+    const fromSiteId = randomUUID();
+    const toSiteId = randomUUID();
+    const skuId = randomUUID();
+    const sku = { id: skuId, companyId, styleId: randomUUID(), colourCode: "BLUE", sizeCode: "M" };
+    const user = actor(companyId, [fromSiteId, toSiteId]);
+    await prisma.stockBalance.create({
+      data: { companyId, skuId, siteId: fromSiteId, onHand: 50 },
+    });
+    const app = createApp({
+      prisma,
+      authContext: { resolve: async () => user },
+      catalog: catalogFor([sku]),
+    });
+    const dispatched = await request(app)
+      .post("/api/v1/transfers")
+      .send({ fromSiteId, toSiteId, lines: [{ skuId, quantity: 50 }] });
+    const line = await prisma.transferLine.findFirstOrThrow({
+      where: { transferId: dispatched.body.id },
+    });
+    const receive = (shortfallManagerNote?: string) =>
+      request(app)
+        .post(`/api/v1/transfers/${dispatched.body.id}/receive`)
+        .send({
+          lines: [
+            {
+              transferLineId: line.id,
+              quantityReceived: 48,
+              shortfallReason: "Two pieces were damaged in transit.",
+            },
+          ],
+          ...(shortfallManagerNote ? { shortfallManagerNote } : {}),
+        });
+
+    const withoutManagerNote = await receive();
+    expect(withoutManagerNote.status).toBe(400);
+    expect(withoutManagerNote.body.error.code).toBe("MANAGER_NOTE_REQUIRED");
+
+    const withManagerNote = await receive("Store manager checked the damaged pieces.");
+    expect(withManagerNote.status).toBe(200);
+    expect(withManagerNote.body.lines[0]).toMatchObject({
+      quantityReceived: 48,
+      shortfallReason: "Two pieces were damaged in transit.",
+      shortfallManagerNote: "Store manager checked the damaged pieces.",
+    });
+  });
+
+  it("rejects receipt quantities above the dispatched quantity", async () => {
+    const companyId = randomUUID();
+    const fromSiteId = randomUUID();
+    const toSiteId = randomUUID();
+    const skuId = randomUUID();
+    const sku = { id: skuId, companyId, styleId: randomUUID(), colourCode: "MAROON", sizeCode: "XL" };
+    const user = actor(companyId, [fromSiteId, toSiteId]);
+    await prisma.stockBalance.create({
+      data: { companyId, skuId, siteId: fromSiteId, onHand: 2 },
+    });
+    const app = createApp({
+      prisma,
+      authContext: { resolve: async () => user },
+      catalog: catalogFor([sku]),
+    });
+    const dispatched = await request(app)
+      .post("/api/v1/transfers")
+      .send({ fromSiteId, toSiteId, lines: [{ skuId, quantity: 2 }] });
+    const line = await prisma.transferLine.findFirstOrThrow({
+      where: { transferId: dispatched.body.id },
+    });
+
+    const response = await request(app)
+      .post(`/api/v1/transfers/${dispatched.body.id}/receive`)
+      .send({ lines: [{ transferLineId: line.id, quantityReceived: 3 }] });
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.code).toBe("OVER_RECEIPT");
+    await expect(
+      prisma.transfer.findUniqueOrThrow({ where: { id: dispatched.body.id } }),
+    ).resolves.toMatchObject({ status: "DISPATCHED" });
+  });
+
+  it("enforces sender and receiver site scope from the authenticated context", async () => {
+    const companyId = randomUUID();
+    const fromSiteId = randomUUID();
+    const toSiteId = randomUUID();
+    const skuId = randomUUID();
+    const sku = { id: skuId, companyId, styleId: randomUUID(), colourCode: "GREEN", sizeCode: "S" };
+    await prisma.stockBalance.create({
+      data: { companyId, skuId, siteId: fromSiteId, onHand: 1 },
+    });
+    const app = createApp({
+      prisma,
+      authContext: { resolve: async () => actor(companyId, [toSiteId], "store_manager") },
+      catalog: catalogFor([sku]),
+    });
+
+    const response = await request(app)
+      .post("/api/v1/transfers")
+      .send({ fromSiteId, toSiteId, lines: [{ skuId, quantity: 1 }] });
+
+    expect(response.status).toBe(403);
+  });
+
+  it("rejects transfer actions for staff roles without transfer permission", async () => {
+    const companyId = randomUUID();
+    const fromSiteId = randomUUID();
+    const toSiteId = randomUUID();
+    const skuId = randomUUID();
+    const sku = { id: skuId, companyId, styleId: randomUUID(), colourCode: "GREEN", sizeCode: "S" };
+    await prisma.stockBalance.create({
+      data: { companyId, skuId, siteId: fromSiteId, onHand: 1 },
+    });
+    const app = createApp({
+      prisma,
+      authContext: { resolve: async () => actor(companyId, [fromSiteId, toSiteId], "store_staff") },
+      catalog: catalogFor([sku]),
+    });
+
+    const response = await request(app)
+      .post("/api/v1/transfers")
+      .send({ fromSiteId, toSiteId, lines: [{ skuId, quantity: 1 }] });
+
+    expect(response.status).toBe(403);
+    expect(response.body.error.code).toBe("TRANSFER_ROLE_REQUIRED");
+  });
+});

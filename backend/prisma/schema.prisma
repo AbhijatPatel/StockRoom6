@@ -1,0 +1,103 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model StockMovement {
+  id             String          @id @default(uuid()) @db.Uuid
+  companyId      String          @map("company_id") @db.Uuid
+  skuId          String          @map("sku_id") @db.Uuid
+  siteId         String          @map("site_id") @db.Uuid
+  quantityDelta  Int             @map("quantity_delta")
+  type           String          @db.VarChar(40)
+  reason         String          @db.VarChar(500)
+  userId         String          @map("user_id") @db.Uuid
+  occurredAt     DateTime        @default(now()) @map("occurred_at") @db.Timestamptz(6)
+  reversesId     String?         @map("reverses_id") @db.Uuid
+  transferLineId String?         @map("transfer_line_id") @db.Uuid
+  reversalOf     StockMovement?  @relation("MovementReversal", fields: [companyId, reversesId], references: [companyId, id], onDelete: Restrict, onUpdate: Restrict)
+  reversals      StockMovement[] @relation("MovementReversal")
+  transferLine   TransferLine?   @relation(fields: [transferLineId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([companyId, id], map: "stock_movements_company_id_id_key")
+  @@index([companyId, skuId, siteId, occurredAt], map: "stock_movements_company_sku_site_time_idx")
+  @@index([companyId, reversesId], map: "stock_movements_company_reverses_idx")
+  @@index([companyId, transferLineId], map: "stock_movements_company_transfer_line_idx")
+  @@map("stock_movements")
+}
+
+model StockBalance {
+  id        String   @id @default(uuid()) @db.Uuid
+  companyId String   @map("company_id") @db.Uuid
+  skuId     String   @map("sku_id") @db.Uuid
+  siteId    String   @map("site_id") @db.Uuid
+  onHand    Int      @default(0) @map("on_hand")
+  onHold    Int      @default(0) @map("on_hold")
+  atTailor  Int      @default(0) @map("at_tailor")
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([companyId, skuId, siteId], map: "stock_balances_company_sku_site_key")
+  @@index([companyId, siteId], map: "stock_balances_company_site_idx")
+  @@map("stock_balances")
+}
+
+model Transfer {
+  id               String         @id @default(uuid()) @db.Uuid
+  companyId        String         @map("company_id") @db.Uuid
+  fromSiteId       String         @map("from_site_id") @db.Uuid
+  toSiteId         String         @map("to_site_id") @db.Uuid
+  status           String         @default("DISPATCHED") @db.VarChar(20)
+  challanNumber    String?        @map("challan_number") @db.VarChar(80)
+  vehicle          String?        @db.VarChar(120)
+  createdByUserId  String         @map("created_by_user_id") @db.Uuid
+  receivedByUserId String?        @map("received_by_user_id") @db.Uuid
+  dispatchedAt     DateTime       @default(now()) @map("dispatched_at") @db.Timestamptz(6)
+  receivedAt       DateTime?      @map("received_at") @db.Timestamptz(6)
+  lines            TransferLine[]
+
+  @@unique([companyId, id], map: "transfers_company_id_id_key")
+  @@index([companyId, status, dispatchedAt], map: "transfers_company_status_time_idx")
+  @@index([companyId, fromSiteId, dispatchedAt], map: "transfers_company_from_time_idx")
+  @@index([companyId, toSiteId, dispatchedAt], map: "transfers_company_to_time_idx")
+  @@map("transfers")
+}
+
+model TransferLine {
+  id                      String          @id @default(uuid()) @db.Uuid
+  companyId               String          @map("company_id") @db.Uuid
+  transferId              String          @map("transfer_id") @db.Uuid
+  skuId                   String          @map("sku_id") @db.Uuid
+  quantityDispatched      Int             @map("quantity_dispatched")
+  quantityReceived        Int?            @map("quantity_received")
+  setSnapshot             Json?           @map("set_snapshot") @db.JsonB
+  shortfallReason         String?         @map("shortfall_reason") @db.VarChar(500)
+  shortfallManagerNote    String?         @map("shortfall_manager_note") @db.VarChar(500)
+  shortfallClosedAt       DateTime?       @map("shortfall_closed_at") @db.Timestamptz(6)
+  shortfallClosedByUserId String?         @map("shortfall_closed_by_user_id") @db.Uuid
+  transfer                Transfer        @relation(fields: [companyId, transferId], references: [companyId, id], onDelete: Restrict, onUpdate: Restrict)
+  movements               StockMovement[]
+
+  @@unique([companyId, id], map: "transfer_lines_company_id_id_key")
+  @@index([companyId, transferId], map: "transfer_lines_company_transfer_idx")
+  @@index([companyId, skuId], map: "transfer_lines_company_sku_idx")
+  @@map("transfer_lines")
+}
+
+model SetDefinition {
+  id        String   @id @default(uuid()) @db.Uuid
+  companyId String   @map("company_id") @db.Uuid
+  styleId   String   @map("style_id") @db.Uuid
+  code      String   @db.VarChar(64)
+  name      String   @db.VarChar(120)
+  sizeRatio Json     @map("size_ratio") @db.JsonB
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([companyId, styleId, code], map: "set_definitions_company_style_code_key")
+  @@index([companyId, styleId], map: "set_definitions_company_style_idx")
+  @@map("set_definitions")
+}

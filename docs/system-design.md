@@ -1,0 +1,152 @@
+# StockRoom system design
+
+> **Status:** Phase 1 implementation in progress. This document distinguishes
+> working code from integrations and workflows that are still planned.
+
+## Current implementation
+
+- The React 18/Vite app provides a read-only stock lookup grid and API health
+  status; receiving, transfer, count, and import screens remain pending.
+- The Express API provides a JSON health route, consistent error handling,
+  company-scoped stock reads, transfer dispatch/receipt/closure routes, and
+  challan job/PDF routes.
+- The stock endpoint returns on-hand, in-transit, holds, tailor allocations, and
+  available quantities by site; the stock card derives its running balance from
+  ordered ledger movements. Until a style-wide catalogue listing is available,
+  lookup includes variants with a saved balance or dispatched transfer.
+- Transfer dispatch, receipt, and reversal pass movements to the injected
+  publisher only after commit. The current server does not yet configure it;
+  authenticated Socket.IO rooms and wiring remain with the Live Updates owner.
+- The ledger service posts movements and balance changes transactionally;
+  transfer lines link back to movements. Database triggers prevent movement
+  updates and deletes.
+- Transfer rules include fixed-ratio set expansion, holds/tailor protection,
+  site/role checks, receive-once concurrency, shortfall reasons, and manager
+  notes above the configured threshold.
+- Docker Compose starts PostgreSQL and Redis with local health checks.
+- Prisma connects the API to PostgreSQL, and BullMQ uses Redis for asynchronous
+  challan PDF generation. The development artifact store is process-local.
+- The local server's auth and catalogue adapters are development-only.
+  Production startup fails until verified JWT, catalogue, organisation, and
+  site adapters are supplied. The transfer screens and authenticated live
+  updates are not implemented yet.
+
+## Target architecture
+
+The [interactive architecture map](../.archify/architecture-stockroom-inventory-core-20261206-1557/stockroom-inventory-core.html)
+shows the planned application boundary and the path from a staff member's
+browser through the API to durable storage and background processing.
+
+```mermaid
+flowchart LR
+  Staff[Staff browser] --> Web[React 18 web app]
+  Web <-->|REST and Socket.IO| API[Node.js 22 API]
+  API -->|Prisma transactions| DB[(PostgreSQL)]
+  API -->|enqueue import jobs| Redis[(Redis)]
+  Redis -->|BullMQ jobs| Worker[Background worker]
+  Worker -->|persist validated rows| DB
+```
+
+### Runtime responsibilities
+
+| Component | Responsibility | Status |
+| --- | --- | --- |
+| React web app | Variant and location views; receiving, transfers, counts, and import review | Stock grid and API status; remaining workflows pending |
+| Express API | Authentication, tenant and site authorization, validation, and domain operations | Health, stock, and transfer APIs; development auth/catalogue adapters only |
+| PostgreSQL + Prisma | Company-scoped records and durable stock state | Ledger and transfer persistence, migrations, constraints, and triggers |
+| Redis + BullMQ | Durable background import work and scheduled jobs | Challan PDF queue/worker; durable PDF artifact storage is pending |
+| Socket.IO | Publish committed stock changes to authorized clients | Publisher interface defined; authenticated transport integration pending |
+
+## Domain map
+
+- **Organisation:** company, sites, locations, staff, role, and site access.
+- **Item catalogue:** style/product and variants. A stock-keeping unit is
+  identified by its company, style, colour, and size; codes are unique within
+  the company. Stock is counted in pieces at each site. Goods received in sets
+  expand using the configured fixed size ratio; a set is not a separate stock
+  unit.
+- **Stock ledger:** immutable, actor-attributed movements are the audit record.
+  Corrections use reversing movements. A transactionally maintained balance is
+  a read projection, not a separately editable source of truth.
+- **Availability:** compute saleable/transferable quantity from on-hand stock
+  and active allocations. Pieces held for a customer or currently at the
+  tailor are unavailable for both sale and transfer. Never allow an operation
+  to consume unavailable stock.
+- **Receiving:** receive against an order, allow partial receipts, and reject
+  quantities above the outstanding order quantity.
+- **Transfers:** dispatch and receipt are separate transitions. Dispatched
+  units remain visible as in transit until acknowledged at the destination.
+  The current API supports set expansion, shortfall closure, and asynchronous
+  challan generation; client confirmation is still required for where closed
+  shortfalls should be recorded.
+- **Counts:** record the observed quantity separately; a difference becomes an
+  adjustment only after approval.
+- **Imports:** stage and validate source rows asynchronously. Make the same
+  input safe to retry and retain a row-level outcome for every source row.
+- **Live view:** publish changes only after the database transaction commits.
+
+The exact set ratios, size/colour aliases, tailor treatment, and permitted
+transfer routes are client policy, not universal constants. Keep them
+configurable and do not infer them from ambiguous source values.
+
+## Target module map
+
+```text
+backend/src/
+  modules/
+    auth/          login, user identity, role/site checks
+    organisations/ companies, sites, memberships
+    catalogue/     styles, colours, sizes, SKUs
+    stock/         availability, movement ledger, stock queries
+    receiving/     purchase orders and partial receipts
+    transfers/     dispatch, in-transit, destination receipt
+    counts/        count sessions, review, approved adjustments
+    imports/       upload, job status, row report
+  workers/         import processing and scheduled expiry work
+  realtime/        authenticated Socket.IO rooms and events
+frontend/src/
+  features/        catalogue, stock, receiving, transfers, counts, imports
+```
+
+This is the target layout, not a claim that every listed module exists today.
+The current backend includes `modules/ledger/` and `modules/transfers/`;
+authentication, catalogue, organisation, stock-query, and realtime modules
+remain integrations or future work.
+
+## Invariants and implementation approach
+
+1. **Tenant isolation:** derive company identity from the authenticated server
+   context. Scope every query and write by that company; never trust a
+   caller-supplied company identifier as authorization.
+2. **Ledger authority:** insert movements and update the balance projection in
+   one PostgreSQL transaction. Do not expose a route that edits on-hand stock.
+3. **Concurrency:** serialize writes for the affected company/SKU/site balance
+   (row lock or equivalent atomic update), then validate the resulting
+   on-hand and available quantities before commit.
+4. **Workflow gates:** enforce outstanding purchase quantity, transfer state,
+   count approval, and role/site permission in the service layer as well as in
+   request validation.
+5. **Idempotency:** assign stable keys to imports and externally retried
+   commands; a retry must not create another movement.
+6. **Realtime ordering:** emit stock events only after commit. A failed
+   transaction must never appear as a successful stock update.
+7. **Ambiguous input:** retain the raw row and report a correction or
+   exclusion with its reason. Do not silently merge potentially distinct
+   products or sizes.
+
+## Delivery and acceptance map
+
+| Work area | First implementation | Verification target |
+| --- | --- | --- |
+| Foundation | PostgreSQL connection, Prisma schema, migrations, CI | Implemented; integration tests cover 50 concurrent ledger entries |
+| Tenant and catalogue | Verified company-scoped identity and variant master | Production adapters pending; stock and transfer tests cover tenant isolation |
+| Stock ledger | Transactional movement service and balance projection | Implemented; append-only and balance invariants are tested |
+| Transfers | Guarded dispatch, receive-once, shortfall closure, and challans | Implemented behind development adapters; workflow and concurrency tests exist |
+| Stock lookup | Company-scoped per-site balances, transit, allocations, and stock card | API and read-only grid implemented; full catalogue/site labels pending |
+| Import | Background job, idempotency, per-row report | Pending |
+| Live updates | Authenticated company-scoped Socket.IO events | Pending |
+
+The system map describes the target architecture. A passing test suite verifies
+the implemented code paths, not client acceptance or the workflows still marked
+pending. See [the acceptance checklist](acceptance-checklist.md) for the BRD
+section 12 test-by-test evidence and gaps.
