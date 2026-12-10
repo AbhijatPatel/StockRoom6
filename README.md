@@ -8,11 +8,11 @@ company/SKU/site, with an auditable movement ledger behind every quantity
 change.
 
 > **Project status:** active development. The transactional ledger, transfer
-> dispatch/receipt/closure APIs, and asynchronous challan PDFs are implemented
-> behind replaceable auth and catalogue interfaces. The stock lookup API, real
-> identity/catalogue owners, frontend workflows, and live updates remain in
-> progress. This repository does not contain client stock dumps or confidential
-> business documents.
+> dispatch/receipt/closure APIs, asynchronous challan PDFs, and company-scoped
+> stock reads are implemented behind replaceable auth and catalogue interfaces.
+> Real identity/catalogue owners, frontend workflows, and live updates remain
+> in progress. This repository does not contain client stock dumps or
+> confidential business documents.
 
 ## At a glance
 
@@ -22,15 +22,16 @@ change.
 | API | Node.js 22, Express, health route, and tenant/site-scoped transfer routes |
 | Stock ledger | Transactional movements, reversals, opening movements, and transfer-line audit links |
 | Transfers | Set expansion, availability checks, receive-once, shortfall closure, and challan jobs |
-| Reliability | PostgreSQL tests cover reserved stock, set ratios, tenant scope, and concurrent receipts |
+| Stock reads | Company-scoped per-site balances, in-transit quantity, availability, and stock card |
+| Reliability | PostgreSQL tests cover reserved stock, tenant scope, running balances, and concurrent receipts |
 | Local infrastructure | Docker Compose provides PostgreSQL 16 and Redis 7 |
-| Next | Integrate verified JWT/catalogue/site owners, then build stock queries and UI flows |
+| Next | Integrate verified JWT/catalogue/site owners, then build stock and transfer UI flows |
 
 ## Architecture
 
 The image below shows the **target architecture** from the
-[system design](docs/system-design.md). Transfer routes and a BullMQ challan
-worker are now wired through interfaces. Real JWT, catalogue, organisation,
+[system design](docs/system-design.md). Stock and transfer routes and a BullMQ
+challan worker are wired through interfaces. Real JWT, catalogue, organisation,
 and site-directory owners are not yet merged; production startup fails closed
 until those adapters replace the development mocks.
 
@@ -147,6 +148,17 @@ npm run dev:frontend
 Open [http://localhost:5173](http://localhost:5173). The implemented health
 endpoint is [http://localhost:3001/api/v1/health](http://localhost:3001/api/v1/health).
 
+## Stock read API
+
+- `GET /api/v1/stock?productId=<style-id>` returns colour/size rows by site,
+  including `on_hand`, `in_transit`, `on_hold`, `at_tailor`, and `available`.
+- `GET /api/v1/stock/<sku-id>/card?siteId=<site-id>` returns ledger movements
+  with their running balance.
+
+The company scope comes from the authenticated server context, never from a
+query parameter. Until the catalogue owner provides a style-wide SKU listing,
+the lookup includes variants with a saved balance or dispatched transfer.
+
 ## Transfer API foundation
 
 The backend exposes dispatch, receipt, shortfall closure, challan-job status,
@@ -175,7 +187,7 @@ npm run build
 
 ## Roadmap
 
-1. Add the company-scoped stock lookup/card API and stock grid.
+1. Build the stock grid and complete the catalogue/site listing integration.
 2. Replace development auth/catalog/site adapters with their owning modules.
 3. Add post-commit live stock events and connect the transfer/stock screens.
 4. Integrate organisation, item master, receiving, counts, and data loading

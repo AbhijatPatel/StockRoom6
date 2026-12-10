@@ -7,7 +7,12 @@
 
 - The React 18/Vite app is still a starter with an API health view.
 - The Express API provides a JSON health route, consistent error handling,
-  transfer dispatch/receipt/closure routes, and challan job/PDF routes.
+  company-scoped stock reads, transfer dispatch/receipt/closure routes, and
+  challan job/PDF routes.
+- The stock endpoint returns on-hand, in-transit, holds, tailor allocations, and
+  available quantities by site; the stock card derives its running balance from
+  ordered ledger movements. Until a style-wide catalogue listing is available,
+  lookup includes variants with a saved balance or dispatched transfer.
 - The ledger service posts movements and balance changes transactionally;
   transfer lines link back to movements. Database triggers prevent movement
   updates and deletes.
@@ -19,8 +24,8 @@
   challan PDF generation. The development artifact store is process-local.
 - The local server's auth and catalogue adapters are development-only.
   Production startup fails until verified JWT, catalogue, organisation, and
-  site adapters are supplied. Stock lookup, Socket.IO events, and the stock and
-  transfer screens are not implemented yet.
+  site adapters are supplied. Socket.IO events and the stock and transfer
+  screens are not implemented yet.
 
 ## Target architecture
 
@@ -43,7 +48,7 @@ flowchart LR
 | Component | Responsibility | Status |
 | --- | --- | --- |
 | React web app | Variant and location views; receiving, transfers, counts, and import review | Starter page and API status only |
-| Express API | Authentication, tenant and site authorization, validation, and domain operations | Health and transfer APIs; development auth/catalogue adapters only |
+| Express API | Authentication, tenant and site authorization, validation, and domain operations | Health, stock, and transfer APIs; development auth/catalogue adapters only |
 | PostgreSQL + Prisma | Company-scoped records and durable stock state | Ledger and transfer persistence, migrations, constraints, and triggers |
 | Redis + BullMQ | Durable background import work and scheduled jobs | Challan PDF queue/worker; durable PDF artifact storage is pending |
 | Socket.IO | Publish committed stock changes to authorized clients | Planned |
@@ -130,10 +135,10 @@ remain integrations or future work.
 | Work area | First implementation | Verification target |
 | --- | --- | --- |
 | Foundation | PostgreSQL connection, Prisma schema, migrations, CI | Implemented; integration tests cover 50 concurrent ledger entries |
-| Tenant and catalogue | Verified company-scoped identity and variant master | Production adapters pending; transfer tests cover tenant isolation |
+| Tenant and catalogue | Verified company-scoped identity and variant master | Production adapters pending; stock and transfer tests cover tenant isolation |
 | Stock ledger | Transactional movement service and balance projection | Implemented; append-only and balance invariants are tested |
 | Transfers | Guarded dispatch, receive-once, shortfall closure, and challans | Implemented behind development adapters; workflow and concurrency tests exist |
-| Stock lookup | Company-scoped per-site SKU balances and availability | Pending |
+| Stock lookup | Company-scoped per-site balances, transit, allocations, and stock card | Implemented; full catalogue/site listing integration and UI pending |
 | Import | Background job, idempotency, per-row report | Pending |
 | Live updates | Authenticated company-scoped Socket.IO events | Pending |
 
