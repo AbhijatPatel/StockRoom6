@@ -13,6 +13,26 @@ const envSchema = z.object({
   REDIS_URL: z.string().optional(),
   JWT_SECRET: z.string().min(16).optional(),
   JWT_EXPIRES_IN: z.string().default("12h"),
+  DEV_AUTH_COMPANY_ID: z.preprocess(
+    (value) => (value === "" ? undefined : value),
+    z.string().uuid().optional(),
+  ),
+  DEV_AUTH_USER_ID: z.preprocess(
+    (value) => (value === "" ? undefined : value),
+    z.string().uuid().optional(),
+  ),
+  DEV_AUTH_ROLE: z.preprocess(
+    (value) => (value === "" ? undefined : value),
+    z.enum(["administrator", "godown_in_charge", "store_manager", "store_staff", "viewer"]).optional(),
+  ),
+  DEV_AUTH_SITE_IDS: z.preprocess(
+    (value) => (value === "" ? undefined : value),
+    z.string().min(1).optional(),
+  ),
+  DEV_CATALOG_SKUS: z.preprocess(
+    (value) => (value === "" ? undefined : value),
+    z.string().optional(),
+  ),
 });
 
 export type Env = z.infer<typeof envSchema>;
