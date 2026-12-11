@@ -71,6 +71,7 @@ Every core entity is partitioned by `company_id` (UUID) to enforce strict multi-
 * **Tailor Allocation Status (Per Tailor, Not a Site):** Tailor pieces are tracked via an allocation status (`at_tailor`) linked to the specific tailor identifier—**not** as a separate site. This allows reporting on exact piece counts held by each individual tailor while keeping those pieces excluded from saleable/transferable availability.
 * **Size Scales & Normalization:** Distinct size scales—such as **numeric sizes (`38`–`44`)** and **letter sizes (`S`–`XL`)**—are maintained as separate size values and never merged. However, equivalent free-size labels (**`"Free"`, `"F/S"`, and `"Free Size"`**) normalize to a single canonical size within a company's catalogue.
 
+
 ### Main tables summary
 
 * **`companies`** *(planned: `companies`)*: Top-level tenant organizations that own all sites, staff, catalogue items, and stock records.
