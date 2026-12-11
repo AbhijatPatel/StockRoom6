@@ -1,7 +1,7 @@
-# StockRoom system design
-
-> **Status:** Phase 1 implementation in progress. This document distinguishes
-> working code from integrations and workflows that are still planned.
+> **Status:** Draft — Pending Approval (Target: Day 7)  
+> **Project:** StockRoom Phase 1 — Kashvi Apparel Retail (Indore, 7 sites)  
+> **Author:** Tushar 
+> **Approver:** Nikhil jain
 
 ## Current implementation
 
@@ -56,6 +56,28 @@ flowchart LR
 | PostgreSQL + Prisma | Company-scoped records and durable stock state | Ledger and transfer persistence, migrations, constraints, and triggers |
 | Redis + BullMQ | Durable background import work and scheduled jobs | Challan PDF queue/worker; durable PDF artifact storage is pending |
 | Socket.IO | Publish committed stock changes to authorized clients | Publisher interface defined; authenticated transport integration pending |
+
+## Core database schema (company-scoped)
+
+Every core entity is partitioned by `company_id` (UUID) to enforce strict multi-tenant isolation at both the application and PostgreSQL constraint layers.
+
+### Main tables summary
+
+* **`companies`** *(planned: `companies`)*: Top-level tenant organizations that own all sites, staff, catalogue items, and stock records.
+* **`sites`** *(planned: `sites`)*: Physical retail stores, outlets, or godowns belonging to a single company (e.g., Kashvi's 7 Indore sites).
+* **`locations`** *(planned: `locations`)*: Granular storage zones, racks, or bins nested within a specific site and company.
+* **`staff`** *(planned: `staff` / `users`)*: Authorized company personnel whose `user_id` is recorded on every inventory movement for accountability.
+* **`items`** *(planned: `items` / `skus`)*: Company-scoped product catalogue defining styles, colours, sizes, and unique SKU codes.
+* **`movements`** *(implemented: `stock_movements`)*: Append-only, immutable ledger recording every `quantity_delta` change, actor (`user_id`), and reversal reference (`reverses_id`).
+
+*(Note: `stock_balances` is also implemented alongside `stock_movements` as a transactionally maintained read projection tracking `on_hand`, `on_hold`, and `at_tailor` quantities per `company_id`, `sku_id`, and `site_id`.)*
+
+### Company-scoped isolation & immutable ledger mechanics
+
+* **Composite Tenant Keys:** `stock_movements` enforces `@@unique([companyId, id])` and a self-referencing composite foreign key `([companyId, reversesId] -> [companyId, id])` with `onDelete: Restrict, onUpdate: Restrict`. This guarantees at the database level that a movement can never reference or reverse a record from another company.
+* **Append-Only Enforcement:** Rows in `stock_movements` cannot be updated or deleted once written (enforced via PostgreSQL triggers and `Restrict` referential actions).
+* **Reversal Workflow:** Any erroneous entry is corrected by inserting a new compensating row in `stock_movements` with `reverses_id` pointing to the original movement's `id` and an inverted `quantity_delta`.
+*
 
 ## Domain map
 
@@ -150,3 +172,13 @@ The system map describes the target architecture. A passing test suite verifies
 the implemented code paths, not client acceptance or the workflows still marked
 pending. See [the acceptance checklist](acceptance-checklist.md) for the BRD
 section 12 test-by-test evidence and gaps.
+
+## Approval sign-off (Day 7 milestone)
+
+- [ ] Schema covers company-scoped isolation across `companies`, `sites`, `locations`, `staff`, `items`, and `movements`
+- [ ] Immutable, append-only movement ledger and reversal model verified
+- [ ] Reviewed and approved by mentor/client
+- [ ] Written approval confirmation logged in the Team Workspace
+
+**Approved by:** ________________________  
+**Date:** ________________________
