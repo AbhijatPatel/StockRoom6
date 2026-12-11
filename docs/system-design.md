@@ -61,6 +61,15 @@ flowchart LR
 
 Every core entity is partitioned by `company_id` (UUID) to enforce strict multi-tenant isolation at both the application and PostgreSQL constraint layers.
 
+## Client business rules & ledger exception handling
+
+* **Site & SKU Granularity:** Stock is tracked as individual pieces by **style, colour, and size** across each of the **seven sites** (five stores, one outlet, and one godown).
+* **Set Receiving & Fixed Size Ratios:** Goods received as sets expand upon receipt according to their configured **fixed size ratio** into individual style/colour/size pieces.
+* **Availability Exclusions:** Pieces marked as **on hold for a customer** (`on_hold`) or **at the tailor** (`at_tailor`) remain recorded in total physical stock (`on_hand`) but are strictly **excluded from available stock** (`available = on_hand - on_hold - at_tailor`) and cannot be sold or transferred.
+* **Recording Count Differences:** Physical cycle counts record the observed quantity separately from system stock. Once reviewed and approved, the variance is posted as an explicit `ADJUSTMENT` movement (`quantity_delta` equal to `observed - expected`) with a mandatory reason code so both expected and actual quantities remain auditable.
+* **Recording a Wrong-Size Piece Inside a Set:** When an opened set contains a piece of an unexpected size, the system does not silently alter the set ratio or edit prior rows. Instead, the ledger records what was actually found by posting paired movements (or a variance adjustment): a negative movement for the expected size that was missing and a positive movement for the actual size found, with a reason code referencing the source set/receipt.
+*
+
 ### Main tables summary
 
 * **`companies`** *(planned: `companies`)*: Top-level tenant organizations that own all sites, staff, catalogue items, and stock records.
