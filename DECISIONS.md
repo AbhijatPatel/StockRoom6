@@ -17,6 +17,13 @@
 
 ## Questions for Client
 
+- Farukh to confirm the proposed intact-set rule: sets received or moved as
+  sets, minus sets broken and sets dispatched. Receiving integration is deferred
+  until the rule and any client-specific exceptions are confirmed.
+- Which exact BRD requirement IDs and acceptance-test numbers apply to this
+  ledger work? The BRD section 12 and its R9-R13/R18-R20/R27-R29 mapping are not
+  present in the repository, so the mapping should not be guessed.
+
 - The requested models do not define a dedicated record for breaking a set,
   which must retain who and when. Should this be a zero-delta `SET_BREAK` ledger
   event or a separate append-only audit record?
@@ -46,6 +53,28 @@
 - Keep the existing immutability trigger unchanged: it rejects movement
   `UPDATE` and `DELETE` statements but does not block `INSERT`. Cover linked
   insertion and both rejected mutations in the PostgreSQL integration test.
+
+## 2026-12-10 — Intact Set Tracking
+
+- Track intact sets by company, site, and set definition in a separate
+  non-negative set-count balance. Change it with a conditional atomic update
+  and append a set event in the same transaction.
+- Keep set events append-only with `RECEIVED_AS_SET`, `DISPATCHED_AS_SET`, and
+  `BROKEN` types, recording the actor and timestamp. A break is a separate
+  audit event, not a piece-stock movement, because breaking a set does not
+  change piece on-hand.
+- Derive the available intact-set count from received/moved-as-set events,
+  breaks, and dispatches. A transfer received as a set increases the
+  destination's count; receiving-module integration is exposed through a
+  narrow service interface and deferred.
+- Set dispatch also checks each size SKU against on-hand, on-hold, and at-tailor
+  quantities. This piece-level check backs up the intact-set check; loose-piece
+  dispatch does not change the intact-set count.
+- Expand set dispatch into one `TRANSFER_OUT` movement per nonzero-ratio size,
+  all linked to the same transfer line and committed with the set-count
+  decrement. Receipt adds only complete sets, computed from the actual
+  quantities received per size. Set break and set receipt inputs carry both
+  `companyId` and `userId`; every lookup is company-scoped.
 ## 2026-12-09 — Link Movements to Transfer Lines
 
 - Add nullable `transferLineId` to `StockMovement`, with an indexed foreign key
