@@ -108,6 +108,9 @@ The root `package.json` and `package-lock.json` manage `backend/` and
 - Docker Desktop with Docker Compose
 - Git
 
+The repository includes [`.nvmrc`](.nvmrc) for version managers. Use Node.js
+22.x; Node.js 24 is not the supported runtime for this project.
+
 Clone the repository and install dependencies from its root:
 
 ```powershell
