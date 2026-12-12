@@ -133,3 +133,14 @@ model SetEvent {
   @@index([companyId, siteId, setDefinitionId, createdAt], map: "set_events_company_site_definition_time_idx")
   @@map("set_events")
 }
+
+
+
+model Company {
+  id   String @id @default(uuid()) @db.Uuid
+  name String @db.VarChar(120)
+
+  @@map("companies")
+}
+
+
