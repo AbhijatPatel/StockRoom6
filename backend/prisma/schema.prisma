@@ -73,6 +73,7 @@ model TransferLine {
   skuId                   String          @map("sku_id") @db.Uuid
   quantityDispatched      Int             @map("quantity_dispatched")
   quantityReceived        Int?            @map("quantity_received")
+  setSnapshot             Json?           @map("set_snapshot") @db.JsonB
   shortfallReason         String?         @map("shortfall_reason") @db.VarChar(500)
   shortfallManagerNote    String?         @map("shortfall_manager_note") @db.VarChar(500)
   shortfallClosedAt       DateTime?       @map("shortfall_closed_at") @db.Timestamptz(6)

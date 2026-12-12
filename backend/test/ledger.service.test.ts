@@ -165,14 +165,16 @@ describe("ledger service", () => {
 
       await Promise.all(
         Array.from({ length: 50 }, () =>
-          prisma.$transaction((tx) =>
-            ledger.postMovement(tx, {
-              ...key,
-              quantityDelta: 1,
-              type: "RECEIPT",
-              reason: "parallel test entry",
-              userId,
-            }),
+          prisma.$transaction(
+            (tx) =>
+              ledger.postMovement(tx, {
+                ...key,
+                quantityDelta: 1,
+                type: "RECEIPT",
+                reason: "parallel test entry",
+                userId,
+              }),
+            { maxWait: 10_000, timeout: 30_000 },
           ),
         ),
       );
@@ -185,9 +187,14 @@ describe("ledger service", () => {
       const movementCount = await prisma.stockMovement.count({
         where: key,
       });
+      const movementTotal = await prisma.stockMovement.aggregate({
+        where: key,
+        _sum: { quantityDelta: true },
+      });
 
       expect(balance.onHand).toBe(openingQuantity + 50);
       expect(movementCount).toBe(51);
+      expect(movementTotal._sum.quantityDelta).toBe(balance.onHand);
     },
     30_000,
   );
@@ -210,14 +217,16 @@ describe("ledger service", () => {
 
       const results = await Promise.allSettled(
         Array.from({ length: 50 }, () =>
-          prisma.$transaction((tx) =>
-            ledger.postMovement(tx, {
-              ...key,
-              quantityDelta: -1,
-              type: "ADJUSTMENT",
-              reason: "concurrent stock use",
-              userId,
-            }),
+          prisma.$transaction(
+            (tx) =>
+              ledger.postMovement(tx, {
+                ...key,
+                quantityDelta: -1,
+                type: "ADJUSTMENT",
+                reason: "concurrent stock use",
+                userId,
+              }),
+            { maxWait: 10_000, timeout: 30_000 },
           ),
         ),
       );

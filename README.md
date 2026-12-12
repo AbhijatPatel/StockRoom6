@@ -7,29 +7,44 @@ outlet, and one godown. Its core design treats stock as pieces at a
 company/SKU/site, with an auditable movement ledger behind every quantity
 change.
 
-> **Project status:** active foundation development. The ledger schema and
-> transactional service are implemented; most application workflows are still
-> planned. This repository does not contain client stock dumps or confidential
-> business documents.
+> **Project status:** active development. The transactional ledger, transfer
+> dispatch/receipt/closure APIs, asynchronous challan PDFs, and company-scoped
+> stock reads are implemented behind replaceable auth and catalogue interfaces.
+> Real identity/catalogue owners, frontend workflows, and live updates remain
+> in progress. This repository does not contain client stock dumps or
+> confidential business documents.
+
+## Week 1 setup status
+
+- [x] Team GitHub repository and protected shared workflow
+- [x] Node.js 22 target and React 18 TypeScript frontend
+- [x] PostgreSQL 16 and Redis 7 Docker Compose services
+- [x] Backend and frontend placeholder/health and stock lookup surfaces
+- [x] Prisma migrations, CI migration deployment, and append-only ledger trigger
+- [ ] Complete client BRD questions and client-contact answers
+- [ ] Design approval and team role sign-off
+- [ ] Data-loader idempotency, purchase receiving, counts, and live updates
 
 ## At a glance
 
 | Area | Current status |
 | --- | --- |
-| Web | React 18, TypeScript, and Vite starter with an API health view |
-| API | Node.js 22 and Express foundation; `GET /api/v1/health` is available |
-| Stock ledger | Prisma models, PostgreSQL migration, transactional posting, reversals, and opening movements |
-| Reliability | PostgreSQL integration tests cover underflow and 50 concurrent entries |
+| Web | React 18, TypeScript, and Vite stock lookup grid with API status |
+| API | Node.js 22, Express, health route, and tenant/site-scoped transfer routes |
+| Stock ledger | Transactional movements, reversals, opening movements, and transfer-line audit links |
+| Transfers | Set expansion, availability checks, receive-once, shortfall closure, and challan jobs |
+| Stock reads | Company-scoped per-site balances, in-transit quantity, availability, and stock card |
+| Reliability | PostgreSQL tests cover reserved stock, tenant scope, running balances, and concurrent receipts |
 | Local infrastructure | Docker Compose provides PostgreSQL 16 and Redis 7 |
-| Next | Wire ledger services into routes, then build stock queries and transfer workflows |
+| Next | Integrate verified auth/catalogue/site owners and connect live events to Socket.IO |
 
 ## Architecture
 
 The image below shows the **target architecture** from the
-[system design](docs/system-design.md). The UI and API foundations, database
-schema, ledger service, and CI database tests exist today. Authentication,
-product and transfer routes, workers, and live updates are not yet wired into
-the running application.
+[system design](docs/system-design.md). Stock and transfer routes and a BullMQ
+challan worker are wired through interfaces. Real JWT, catalogue, organisation,
+and site-directory owners are not yet merged; production startup fails closed
+until those adapters replace the development mocks.
 
 ![StockRoom target architecture: staff browser, React web app, Node.js API, PostgreSQL, Redis, and background workers](docs/images/stockroom-architecture.png)
 
@@ -40,18 +55,22 @@ shows the same system boundary visually.
 
 ### Core design principles
 
-- **Pieces are the stock unit.** A size set is a ratio for moving pieces, never
-  a separate on-hand unit.
+- **Stock is tracked by style, colour, and size.** A SKU is one style/colour/
+  size variant at a site. Goods received as sets expand by their fixed size
+  ratio into individual pieces; a set is not a separate on-hand unit.
 - **The ledger is the audit trail.** `stock_movement` rows are append-only;
   corrections use reversal movements.
-- **Balances are a projection.** `stock_balance` updates use a conditional
-  database statement and cannot reduce `on_hand` below zero.
+- **Balances are a projection.** Conditional updates prevent a movement from
+  making on-hand stock negative or consuming pieces held for a customer or at
+  the tailor.
 - **Tenant boundaries are explicit.** Ledger reads and writes include
   `companyId`; authenticated routes will derive it from verified user context.
 - **Transfers are two-step.** Dispatch moves stock into transit; receipt is a
-  separate confirmation. The workflow is planned, not yet exposed by routes.
-- **Availability excludes allocations.** Held and tailor quantities are not
-  transferable or sellable.
+  separate confirmation. The API also records shortfalls and closes them
+  without assigning missing stock to an unconfirmed destination.
+- **Availability excludes customer holds and tailor pieces.** Those pieces
+  remain visible in stock records but cannot be sold or transferred while
+  allocated.
 
 The database constraint, append-only trigger, and ledger posting service
 implement the stock invariants today. The remaining principles describe the
@@ -68,9 +87,11 @@ backend/
     migrations/                PostgreSQL constraints and triggers
   src/
     modules/ledger/             Transactional stock movement service
+    modules/transfers/          Dispatch, receipt, shortfall, and challan jobs
   test/                        API and PostgreSQL integration tests
 docs/
   system-design.md             Architecture, invariants, and delivery plan
+  acceptance-checklist.md      BRD section 12 tests and current evidence
 DECISIONS.md                   Recorded choices and client questions
 compose.yaml                   Local PostgreSQL and Redis
 .github/workflows/ci.yml       Prisma setup, tests, typecheck, and build
@@ -86,6 +107,9 @@ The root `package.json` and `package-lock.json` manage `backend/` and
 - Node.js 22.x and npm (see the [root package.json](package.json) for the version requirement)
 - Docker Desktop with Docker Compose
 - Git
+
+The repository includes [`.nvmrc`](.nvmrc) for version managers. Use Node.js
+22.x; Node.js 24 is not the supported runtime for this project.
 
 Clone the repository and install dependencies from its root:
 
@@ -139,11 +163,36 @@ npm run dev:frontend
 Open [http://localhost:5173](http://localhost:5173). The implemented health
 endpoint is [http://localhost:3001/api/v1/health](http://localhost:3001/api/v1/health).
 
+## Stock read API
+
+- `GET /api/v1/stock?productId=<style-id>` returns colour/size rows by site,
+  including `on_hand`, `in_transit`, `on_hold`, `at_tailor`, and `available`.
+- `GET /api/v1/stock/<sku-id>/card?siteId=<site-id>` returns ledger movements
+  with their running balance.
+
+The company scope comes from the authenticated server context, never from a
+query parameter. Until the catalogue owner provides a style-wide SKU listing,
+the lookup includes variants with a saved balance or dispatched transfer.
+
+## Transfer API foundation
+
+The backend exposes dispatch, receipt, shortfall closure, challan-job status,
+and PDF routes under `/api/v1/transfers`. Dispatch expands active sets using
+their stored colour/size ratio; receipt records actual quantities and rejects
+over-receipt or a second receive.
+
+The local server uses the environment-fed development auth context and
+in-memory catalogue adapter shown in `.env.example`. Set all `DEV_AUTH_*`
+values together to make transfer routes available locally. Production startup
+is blocked until verified JWT, catalogue, and site adapters are supplied.
+Development challan PDFs are kept in process memory and are lost when the
+backend stops; durable artifact storage is still an integration task.
+
 ## Test and build
 
-The ledger integration tests require PostgreSQL and the migrations above.
-GitHub Actions starts a PostgreSQL service, applies migrations, then runs the
-same checks:
+The integration tests require PostgreSQL, Redis, and the migrations above.
+GitHub Actions starts both services, applies migrations, then runs the same
+checks:
 
 ```powershell
 npm run typecheck
@@ -153,10 +202,9 @@ npm run build
 
 ## Roadmap
 
-1. Connect the ledger service to the stock API and add the stock grid/card.
-2. Implement transfer dispatch, receive-once, shortfall handling, and set
-   expansion.
-3. Add challan PDF generation and post-commit live stock events.
+1. Complete catalogue/site listing integration and replace temporary site IDs with site names.
+2. Replace development auth/catalog/site adapters with their owning modules.
+3. Connect live stock updates to the grid and build the transfer screens.
 4. Integrate organisation, item master, receiving, counts, and data loading
    through their owning modules.
 
@@ -175,3 +223,12 @@ Stop local containers while keeping their data:
 ```powershell
 docker compose down
 ```
+
+## Team 6
+
+| Member | Phase 1 module ownership |
+| --- | --- |
+| Abhijat Patel | Ledger, Transfers |
+| Shashank Kashyap | Counts, Live Updates |
+| Tushar Ashok Popalghat | Organisation, Data Loader |
+| Kagithala Vishnu Sai | Item Master, Receiving |

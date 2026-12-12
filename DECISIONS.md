@@ -24,6 +24,15 @@
   ledger work? The BRD section 12 and its R9-R13/R18-R20/R27-R29 mapping are not
   present in the repository, so the mapping should not be guessed.
 
+- The requested models do not define a dedicated record for breaking a set,
+  which must retain who and when. Should this be a zero-delta `SET_BREAK` ledger
+  event or a separate append-only audit record?
+- Confirm which staff roles may dispatch and receive transfers and whether
+  sender and receiver sites must both be in a user's assigned site list. The
+  current server policy is provisional and intentionally blocks store staff.
+- When a transfer shortfall is closed, where should the missing pieces be
+  accounted for? Until Nikhil confirms, closure records the reason and approval
+  but posts no stock movement or inventory destination.
 ## 2026-12-08 — Ledger Service
 
 - Inject `PrismaClient` through `LedgerService` instead of creating a module
@@ -66,3 +75,47 @@
   decrement. Receipt adds only complete sets, computed from the actual
   quantities received per size. Set break and set receipt inputs carry both
   `companyId` and `userId`; every lookup is company-scoped.
+## 2026-12-09 — Link Movements to Transfer Lines
+
+- Add nullable `transferLineId` to `StockMovement`, with an indexed foreign key
+  to `TransferLine`. Non-transfer movements keep it null; transfer movements
+  can be traced to the line that produced them.
+- Keep stock movements append-only. The existing database trigger continues to
+  reject `UPDATE` and `DELETE`, while allowing `INSERT`.
+
+## 2026-12-09 — Transfer Dispatch and Receipt
+
+- Dispatch expands each active set definition into its colour/size SKU pieces
+  and posts line-linked outbound movements in the same transaction.
+- A negative movement may not reduce on-hand stock below customer holds and
+  tailor allocations. This check is part of the conditional balance update,
+  so concurrent dispatches cannot consume reserved pieces.
+- Receipt requires actual quantities for every line, rejects over-receipt, and
+  changes `DISPATCHED` to `RECEIVED` with a conditional update in the same
+  transaction as inbound movements.
+- The temporary development auth and catalog adapters are environment-fed
+  mocks. Production startup fails until verified JWT and catalog adapters are
+  provided; request headers are not trusted as identity.
+- The provisional transfer roles are administrator, godown-in-charge, and
+  store-manager, restricted to the sites in the authenticated context.
+
+## 2026-12-09 — Transfer Challan
+
+- Snapshot the set code, colour, count, and size ratio on each set-expanded
+  transfer line so later set-definition edits cannot rewrite a historical
+  challan.
+- Generate A4 PDFs with a Code128 challan number in a BullMQ worker. The
+  current development artifact store is process-local; persistent production
+  storage and human-readable site labels must be supplied by their owning
+  modules before deployment.
+
+## 2026-12-10 — Post-commit Stock Events
+
+- Transfer dispatch, receipt, and reversal pass one stock-change event per
+  committed movement through an injected interface when supplied. Publishing
+  from inside the database transaction is prohibited.
+- The Socket.IO transport, authenticated company rooms, and server wiring
+  belong to the Live Updates integration and remain pending; the current server
+  does not yet configure a publisher.
+- The BRD section 12 acceptance mapping is tracked in
+  `docs/acceptance-checklist.md`; the source document is not committed.

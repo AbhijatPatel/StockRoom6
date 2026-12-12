@@ -1,19 +1,35 @@
-# StockRoom system design
-
-> **Status:** proposed Phase 1 design. The current codebase is still an
-> application foundation; this document describes the intended system and
-> distinguishes planned capabilities from working code.
+> **Status:** Draft — Pending Approval (Target: Day 7)  
+> **Project:** StockRoom Phase 1 — Kashvi Apparel Retail (Indore, 7 sites)  
+> **Author:** Tushar 
+> **Approver:** Nikhil jain
 
 ## Current implementation
 
-- The React 18/Vite app checks the Express API health endpoint.
-- The Express API validates its environment, provides a JSON health route, and
-  returns consistent 404 and error responses.
+- The React 18/Vite app provides a read-only stock lookup grid and API health
+  status; receiving, transfer, count, and import screens remain pending.
+- The Express API provides a JSON health route, consistent error handling,
+  company-scoped stock reads, transfer dispatch/receipt/closure routes, and
+  challan job/PDF routes.
+- The stock endpoint returns on-hand, in-transit, holds, tailor allocations, and
+  available quantities by site; the stock card derives its running balance from
+  ordered ledger movements. Until a style-wide catalogue listing is available,
+  lookup includes variants with a saved balance or dispatched transfer.
+- Transfer dispatch, receipt, and reversal pass movements to the injected
+  publisher only after commit. The current server does not yet configure it;
+  authenticated Socket.IO rooms and wiring remain with the Live Updates owner.
+- The ledger service posts movements and balance changes transactionally;
+  transfer lines link back to movements. Database triggers prevent movement
+  updates and deletes.
+- Transfer rules include fixed-ratio set expansion, holds/tailor protection,
+  site/role checks, receive-once concurrency, shortfall reasons, and manager
+  notes above the configured threshold.
 - Docker Compose starts PostgreSQL and Redis with local health checks.
-- The initial Prisma ledger schema and migration are in `backend/prisma/`, but
-  PostgreSQL and Redis are not yet connected to the application. Inventory
-  endpoints, authentication, background jobs, and live updates are not
-  implemented.
+- Prisma connects the API to PostgreSQL, and BullMQ uses Redis for asynchronous
+  challan PDF generation. The development artifact store is process-local.
+- The local server's auth and catalogue adapters are development-only.
+  Production startup fails until verified JWT, catalogue, organisation, and
+  site adapters are supplied. The transfer screens and authenticated live
+  updates are not implemented yet.
 
 ## Target architecture
 
@@ -35,28 +51,67 @@ flowchart LR
 
 | Component | Responsibility | Status |
 | --- | --- | --- |
-| React web app | Variant and location views; receiving, transfers, counts, and import review | Starter page and API status only |
-| Express API | Authentication, tenant and site authorization, validation, and domain operations | Health endpoint and error handling only |
-| PostgreSQL + Prisma | Company-scoped records and durable stock state | Container plus initial ledger schema/migration; API persistence is not connected |
-| Redis + BullMQ | Durable background import work and scheduled jobs | Container only; queue is not connected |
-| Socket.IO | Publish committed stock changes to authorized clients | Planned |
+| React web app | Variant and location views; receiving, transfers, counts, and import review | Stock grid and API status; remaining workflows pending |
+| Express API | Authentication, tenant and site authorization, validation, and domain operations | Health, stock, and transfer APIs; development auth/catalogue adapters only |
+| PostgreSQL + Prisma | Company-scoped records and durable stock state | Ledger and transfer persistence, migrations, constraints, and triggers |
+| Redis + BullMQ | Durable background import work and scheduled jobs | Challan PDF queue/worker; durable PDF artifact storage is pending |
+| Socket.IO | Publish committed stock changes to authorized clients | Publisher interface defined; authenticated transport integration pending |
+
+## Core database schema (company-scoped)
+
+Every core entity is partitioned by `company_id` (UUID) to enforce strict multi-tenant isolation at both the application and PostgreSQL constraint layers.
+
+## Client business rules & ledger exception handling
+
+* **Site & SKU Granularity:** Stock is tracked as individual pieces by **style, colour, and size** across each of the **seven sites** (five stores, one outlet, and one godown).
+* **Set Receiving & Fixed Size Ratios:** Goods received as sets expand upon receipt according to their configured **fixed size ratio** into individual style/colour/size pieces.
+* **Availability Exclusions:** Pieces marked as **on hold for a customer** (`on_hold`) or **at the tailor** (`at_tailor`) remain recorded in total physical stock (`on_hand`) but are strictly **excluded from available stock** (`available = on_hand - on_hold - at_tailor`) and cannot be sold or transferred.
+* **Recording Count Differences:** Physical cycle counts record the observed quantity separately from system stock. Once reviewed and approved, the variance is posted as an explicit `ADJUSTMENT` movement (`quantity_delta` equal to `observed - expected`) with a mandatory reason code so both expected and actual quantities remain auditable.
+* **Recording a Wrong-Size Piece Inside a Set:** When an opened set contains a piece of an unexpected size, the system does not silently alter the set ratio or edit prior rows. Instead, the ledger records what was actually found by posting paired movements (or a variance adjustment): a negative movement for the expected size that was missing and a positive movement for the actual size found, with a reason code referencing the source set/receipt.
+* **Tailor Allocation Status (Per Tailor, Not a Site):** Tailor pieces are tracked via an allocation status (`at_tailor`) linked to the specific tailor identifier—**not** as a separate site. This allows reporting on exact piece counts held by each individual tailor while keeping those pieces excluded from saleable/transferable availability.
+* **Size Scales & Normalization:** Distinct size scales—such as **numeric sizes (`38`–`44`)** and **letter sizes (`S`–`XL`)**—are maintained as separate size values and never merged. However, equivalent free-size labels (**`"Free"`, `"F/S"`, and `"Free Size"`**) normalize to a single canonical size within a company's catalogue.
+
+
+### Main tables summary
+
+* **`companies`** *(planned: `companies`)*: Top-level tenant organizations that own all sites, staff, catalogue items, and stock records.
+* **`sites`** *(planned: `sites`)*: Physical retail stores, outlets, or godowns belonging to a single company (e.g., Kashvi's 7 Indore sites).
+* **`locations`** *(planned: `locations`)*: Granular storage zones, racks, or bins nested within a specific site and company.
+* **`staff`** *(planned: `staff` / `users`)*: Authorized company personnel whose `user_id` is recorded on every inventory movement for accountability.
+* **`items`** *(planned: `items` / `skus`)*: Company-scoped product catalogue defining styles, colours, sizes, and unique SKU codes.
+* **`movements`** *(implemented: `stock_movements`)*: Append-only, immutable ledger recording every `quantity_delta` change, actor (`user_id`), and reversal reference (`reverses_id`).
+
+*(Note: `stock_balances` is also implemented alongside `stock_movements` as a transactionally maintained read projection tracking `on_hand`, `on_hold`, and `at_tailor` quantities per `company_id`, `sku_id`, and `site_id`.)*
+
+### Company-scoped isolation & immutable ledger mechanics
+
+* **Composite Tenant Keys:** `stock_movements` enforces `@@unique([companyId, id])` and a self-referencing composite foreign key `([companyId, reversesId] -> [companyId, id])` with `onDelete: Restrict, onUpdate: Restrict`. This guarantees at the database level that a movement can never reference or reverse a record from another company.
+* **Append-Only Enforcement:** Rows in `stock_movements` cannot be updated or deleted once written (enforced via PostgreSQL triggers and `Restrict` referential actions).
+* **Reversal Workflow:** Any erroneous entry is corrected by inserting a new compensating row in `stock_movements` with `reverses_id` pointing to the original movement's `id` and an inverted `quantity_delta`.
+*
 
 ## Domain map
 
 - **Organisation:** company, sites, locations, staff, role, and site access.
 - **Item catalogue:** style/product and variants. A stock-keeping unit is
   identified by its company, style, colour, and size; codes are unique within
-  the company.
+  the company. Stock is counted in pieces at each site. Goods received in sets
+  expand using the configured fixed size ratio; a set is not a separate stock
+  unit.
 - **Stock ledger:** immutable, actor-attributed movements are the audit record.
   Corrections use reversing movements. A transactionally maintained balance is
   a read projection, not a separately editable source of truth.
 - **Availability:** compute saleable/transferable quantity from on-hand stock
-  and active holds or other unavailable allocations. Never allow an operation
+  and active allocations. Pieces held for a customer or currently at the
+  tailor are unavailable for both sale and transfer. Never allow an operation
   to consume unavailable stock.
 - **Receiving:** receive against an order, allow partial receipts, and reject
   quantities above the outstanding order quantity.
 - **Transfers:** dispatch and receipt are separate transitions. Dispatched
   units remain visible as in transit until acknowledged at the destination.
+  The current API supports set expansion, shortfall closure, and asynchronous
+  challan generation; client confirmation is still required for where closed
+  shortfalls should be recorded.
 - **Counts:** record the observed quantity separately; a difference becomes an
   adjustment only after approval.
 - **Imports:** stage and validate source rows asynchronously. Make the same
@@ -67,7 +122,7 @@ The exact set ratios, size/colour aliases, tailor treatment, and permitted
 transfer routes are client policy, not universal constants. Keep them
 configurable and do not infer them from ambiguous source values.
 
-## Proposed module map
+## Target module map
 
 ```text
 backend/src/
@@ -86,8 +141,10 @@ frontend/src/
   features/        catalogue, stock, receiving, transfers, counts, imports
 ```
 
-This is a destination layout, not a description of directories that already
-exist.
+This is the target layout, not a claim that every listed module exists today.
+The current backend includes `modules/ledger/` and `modules/transfers/`;
+authentication, catalogue, organisation, stock-query, and realtime modules
+remain integrations or future work.
 
 ## Invariants and implementation approach
 
@@ -114,12 +171,25 @@ exist.
 
 | Work area | First implementation | Verification target |
 | --- | --- | --- |
-| Foundation | PostgreSQL connection, Prisma schema, migrations, CI | Local health checks and clean build |
-| Tenant and catalogue | Company-scoped authentication and variant master | Cross-company reads are denied by automated test |
-| Stock ledger | Transactional movement service and balance projection | Parallel writes preserve the sum of ledger movements |
-| Receiving/transfers/counts | Guarded state transitions and approval | Partial/over receipt, in-transit, and approval edge cases |
-| Import | Background job, idempotency, per-row report | Re-running one input creates no duplicate stock movements |
-| Live updates | Authenticated company-scoped Socket.IO events | UI reflects a committed stock change without refresh |
+| Foundation | PostgreSQL connection, Prisma schema, migrations, CI | Implemented; integration tests cover 50 concurrent ledger entries |
+| Tenant and catalogue | Verified company-scoped identity and variant master | Production adapters pending; stock and transfer tests cover tenant isolation |
+| Stock ledger | Transactional movement service and balance projection | Implemented; append-only and balance invariants are tested |
+| Transfers | Guarded dispatch, receive-once, shortfall closure, and challans | Implemented behind development adapters; workflow and concurrency tests exist |
+| Stock lookup | Company-scoped per-site balances, transit, allocations, and stock card | API and read-only grid implemented; full catalogue/site labels pending |
+| Import | Background job, idempotency, per-row report | Pending |
+| Live updates | Authenticated company-scoped Socket.IO events | Pending |
 
-The system map and this document describe the target; they are not evidence that
-the listed workflows have been implemented or accepted.
+The system map describes the target architecture. A passing test suite verifies
+the implemented code paths, not client acceptance or the workflows still marked
+pending. See [the acceptance checklist](acceptance-checklist.md) for the BRD
+section 12 test-by-test evidence and gaps.
+
+## Approval sign-off (Day 7 milestone)
+
+- [ ] Schema covers company-scoped isolation across `companies`, `sites`, `locations`, `staff`, `items`, and `movements`
+- [ ] Immutable, append-only movement ledger and reversal model verified
+- [ ] Reviewed and approved by mentor/client
+- [ ] Written approval confirmation logged in the Team Workspace
+
+**Approved by:** ________________________  
+**Date:** ________________________
