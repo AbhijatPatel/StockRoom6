@@ -144,3 +144,31 @@ model Company {
 }
 
 
+model Style {
+  id        String        @id @default(uuid()) @db.Uuid
+  companyId String        @map("company_id") @db.Uuid
+  name      String        @db.VarChar(120)
+  createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  variants  ItemVariant[]
+
+  @@unique([companyId, id])
+  @@index([companyId, name])
+  @@map("styles")
+}
+
+model ItemVariant {
+  id        String   @id @default(uuid()) @db.Uuid
+  companyId String   @map("company_id") @db.Uuid
+  styleId   String   @map("style_id") @db.Uuid
+  code      String   @db.VarChar(64)
+  colour    String   @db.VarChar(60)
+  size      String   @db.VarChar(30)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  style     Style    @relation(fields: [companyId, styleId], references: [companyId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([companyId, code], map: "item_variants_company_code_key")
+  @@index([companyId, styleId])
+  @@map("item_variants")
+}
