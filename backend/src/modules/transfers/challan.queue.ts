@@ -18,9 +18,16 @@ export class BullMqChallanJobQueue implements IChallanJobQueue {
   private readonly queue: Queue<ChallanJobData>;
 
   constructor(redisUrl: string) {
-    this.connection = new Redis(redisUrl, { maxRetriesPerRequest: null });
+    // ioredis enables TLS when the URL uses rediss://.
+    this.connection = new Redis(redisUrl, {
+      maxRetriesPerRequest: 1,
+      enableOfflineQueue: false,
+    });
     this.queue = new Queue<ChallanJobData>(transferChallanQueueName, {
       connection: this.connection,
+    });
+    this.queue.on("error", (error) => {
+      console.error("Transfer challan queue error:", error);
     });
   }
 
@@ -52,7 +59,7 @@ export class BullMqChallanJobQueue implements IChallanJobQueue {
 
   async close(): Promise<void> {
     await this.queue.close();
-    await this.connection.quit();
+    this.connection.disconnect();
   }
 }
 
@@ -77,6 +84,6 @@ export class BullMqChallanWorker {
 
   async close(): Promise<void> {
     await this.worker.close();
-    await this.connection.quit();
+    this.connection.disconnect();
   }
 }

@@ -10,20 +10,28 @@ import { createTransferRouter } from "./modules/transfers/transfers.routes.js";
 
 export interface AppDependencies extends TransferDependencies {
   challans?: ChallanApiDependencies;
+  stockOnly?: boolean;
 }
 
 export function createApp(dependencies?: AppDependencies): Express {
   const app = express();
+  const origins = [
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    ...[env.CORS_ORIGIN, env.FRONTEND_URL].flatMap((value) =>
+      (value ?? "").split(",").map((origin) => origin.trim().replace(/\/$/, "")),
+    ).filter(Boolean),
+  ];
 
   app.use(
     cors({
-      origin: env.CORS_ORIGIN,
+      origin: origins,
       credentials: true,
     }),
   );
   app.use(express.json({ limit: "1mb" }));
 
-  app.get("/api/v1/health", (_req, res) => {
+  app.get(["/health", "/api/v1/health"], (_req, res) => {
     res.status(200).json({
       status: "ok",
       service: "stockroom-api",
@@ -33,6 +41,8 @@ export function createApp(dependencies?: AppDependencies): Express {
 
   if (dependencies) {
     app.use("/api/v1/stock", createStockRouter(dependencies));
+  }
+  if (dependencies && !dependencies.stockOnly) {
     app.use("/api/v1/transfers", createTransferRouter(dependencies));
     if (dependencies.challans) {
       app.use(
