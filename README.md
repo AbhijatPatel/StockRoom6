@@ -16,14 +16,19 @@ change.
 
 ## Week 1 setup status
 
+The technical Week 1 setup is complete:
+
 - [x] Team GitHub repository and protected shared workflow
 - [x] Node.js 22 target and React 18 TypeScript frontend
 - [x] PostgreSQL 16 and Redis 7 Docker Compose services
 - [x] Backend and frontend placeholder/health and stock lookup surfaces
 - [x] Prisma migrations, CI migration deployment, and append-only ledger trigger
-- [ ] Complete client BRD questions and client-contact answers
-- [ ] Design approval and team role sign-off
-- [ ] Data-loader idempotency, purchase receiving, counts, and live updates
+
+These items require client or team sign-off and are not marked complete in code:
+
+- [ ] Client BRD questions remain open until sent and answered at the client contact
+- [ ] Design approval and team role sign-off remain with the team and client
+- [ ] Data loader, purchase receiving, counts, and live updates remain later-module work
 
 ## At a glance
 
