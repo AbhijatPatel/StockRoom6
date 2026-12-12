@@ -14,6 +14,17 @@ change.
 > in progress. This repository does not contain client stock dumps or
 > confidential business documents.
 
+## Week 1 setup status
+
+- [x] Team GitHub repository and protected shared workflow
+- [x] Node.js 22 target and React 18 TypeScript frontend
+- [x] PostgreSQL 16 and Redis 7 Docker Compose services
+- [x] Backend and frontend placeholder/health and stock lookup surfaces
+- [x] Prisma migrations, CI migration deployment, and append-only ledger trigger
+- [ ] Complete client BRD questions and client-contact answers
+- [ ] Design approval and team role sign-off
+- [ ] Data-loader idempotency, purchase receiving, counts, and live updates
+
 ## At a glance
 
 | Area | Current status |
