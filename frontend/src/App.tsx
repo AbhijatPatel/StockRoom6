@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { fetchStockByProduct, type StockRow } from "./api/stock";
+import { apiUrl } from "./api/url";
+
+const demoProductId = import.meta.env.VITE_DEMO_PRODUCT_ID;
 
 const SIZE_ORDER = ["S", "M", "L", "XL", "XXL"];
 const productIdPattern =
@@ -71,7 +74,7 @@ function isHealthState(value: unknown): value is HealthState {
 export default function App() {
   const [health, setHealth] = useState<HealthState | null>(null);
   const [healthError, setHealthError] = useState<string | null>(null);
-  const [productId, setProductId] = useState("");
+  const [productId, setProductId] = useState(demoProductId ?? "");
   const [searchedProductId, setSearchedProductId] = useState<string | null>(null);
   const [stockRows, setStockRows] = useState<StockRow[] | null>(null);
   const [stockError, setStockError] = useState<string | null>(null);
@@ -84,7 +87,7 @@ export default function App() {
 
     async function checkApi() {
       try {
-        const response = await fetch("/api/v1/health", {
+        const response = await fetch(apiUrl("/api/v1/health"), {
           signal: controller.signal,
         });
         if (!response.ok) {
@@ -219,8 +222,8 @@ export default function App() {
             SR
           </span>
           <span>
-            <strong>Local preview</strong>
-            <small>Development workspace</small>
+            <strong>{demoProductId ? "Staging preview" : "Local preview"}</strong>
+            <small>{demoProductId ? "Sample inventory" : "Development workspace"}</small>
           </span>
           <span className="footer-dots" aria-hidden="true">
             ···
@@ -323,8 +326,9 @@ export default function App() {
                   </button>
                 </div>
                 <p className="search-help">
-                  Use a product ID from the catalogue. This screen does not
-                  change stock.
+                  {demoProductId
+                    ? "Search the prefilled product ID to see sample stock."
+                    : "Use a product ID from the catalogue. This screen does not change stock."}
                 </p>
               </form>
 
@@ -502,7 +506,7 @@ export default function App() {
 
           <footer className="page-footer">
             <span>StockRoom <span className="footer-separator">/</span> Inventory Core</span>
-            <span>{stockRows ? "Company-scoped view · Read only" : "Local development preview"}</span>
+            <span>{stockRows ? "Company-scoped view · Read only" : demoProductId ? "Staging preview" : "Local development preview"}</span>
           </footer>
         </main>
       </div>

@@ -1,3 +1,5 @@
+import { apiUrl } from "./url";
+
 export interface StockRow {
   skuId: string;
   siteId: string;
@@ -43,7 +45,7 @@ export async function fetchStockByProduct(
   signal?: AbortSignal,
 ): Promise<StockRow[]> {
   const query = new URLSearchParams({ productId });
-  const response = await fetch(`/api/v1/stock?${query}`, {
+  const response = await fetch(apiUrl(`/api/v1/stock?${query}`), {
     credentials: "same-origin",
     headers: { Accept: "application/json" },
     signal,
