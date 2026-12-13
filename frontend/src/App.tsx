@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { fetchStockByProduct, type StockRow } from "./api/stock";
 import { apiUrl } from "./api/url";
+import TransfersPage from "./TransfersPage";
 
 const demoProductId = import.meta.env.VITE_DEMO_PRODUCT_ID;
 
@@ -72,6 +73,9 @@ function isHealthState(value: unknown): value is HealthState {
 }
 
 export default function App() {
+  const [activeView, setActiveView] = useState<"inventory" | "transfers">(
+    "inventory",
+  );
   const [health, setHealth] = useState<HealthState | null>(null);
   const [healthError, setHealthError] = useState<string | null>(null);
   const [productId, setProductId] = useState(demoProductId ?? "");
@@ -168,7 +172,12 @@ export default function App() {
   return (
     <div className="app-shell">
       <aside className="sidebar">
-        <a className="brand" href="#stock" aria-label="StockRoom stock lookup">
+        <a
+          className="brand"
+          href="#stock"
+          aria-label="StockRoom stock lookup"
+          onClick={() => setActiveView("inventory")}
+        >
           <span className="brand-mark" aria-hidden="true">
             S
           </span>
@@ -180,30 +189,44 @@ export default function App() {
 
         <div className="workspace-label">WORKSPACE</div>
         <nav className="primary-nav" aria-label="Main navigation">
-          <a className="nav-item" href="#overview">
+          <button
+            className="nav-item"
+            type="button"
+            onClick={() => setActiveView("inventory")}
+          >
             <span className="nav-icon" aria-hidden="true">
               ◫
             </span>
             Overview
-          </a>
-          <a className="nav-item active" href="#stock" aria-current="page">
+          </button>
+          <button
+            className={`nav-item ${activeView === "inventory" ? "active" : ""}`}
+            type="button"
+            onClick={() => setActiveView("inventory")}
+            aria-current={activeView === "inventory" ? "page" : undefined}
+          >
             <span className="nav-icon" aria-hidden="true">
               ▦
             </span>
             Inventory
-          </a>
+          </button>
           <span className="nav-item unavailable" aria-disabled="true">
             <span className="nav-icon" aria-hidden="true">
               ↙
             </span>
             Receiving
           </span>
-          <span className="nav-item unavailable" aria-disabled="true">
+          <button
+            className={`nav-item ${activeView === "transfers" ? "active" : ""}`}
+            type="button"
+            onClick={() => setActiveView("transfers")}
+            aria-current={activeView === "transfers" ? "page" : undefined}
+          >
             <span className="nav-icon" aria-hidden="true">
               ⇄
             </span>
             Transfers
-          </span>
+          </button>
           <span className="nav-item unavailable" aria-disabled="true">
             <span className="nav-icon" aria-hidden="true">
               ☷
@@ -236,7 +259,7 @@ export default function App() {
           <div className="breadcrumb">
             <span>Workspace</span>
             <span className="breadcrumb-slash">/</span>
-            <strong>Inventory</strong>
+            <strong>{activeView === "inventory" ? "Inventory" : "Transfers"}</strong>
           </div>
           <div
             className={`service-status ${health ? "is-online" : healthError ? "is-offline" : "is-checking"}`}
@@ -248,6 +271,7 @@ export default function App() {
           </div>
         </header>
 
+        {activeView === "inventory" ? (
         <main id="stock" className="page-content stock-page">
           <section className="page-heading">
             <div>
@@ -509,6 +533,9 @@ export default function App() {
             <span>{stockRows ? "Company-scoped view · Read only" : demoProductId ? "Staging preview" : "Local development preview"}</span>
           </footer>
         </main>
+        ) : (
+          <TransfersPage />
+        )}
       </div>
     </div>
   );
