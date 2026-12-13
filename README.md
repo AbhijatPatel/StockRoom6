@@ -34,7 +34,7 @@ These items require client or team sign-off and are not marked complete in code:
 
 | Area | Current status |
 | --- | --- |
-| Web | React 18, TypeScript, and Vite stock lookup grid with API status |
+| Web | React 18 stock lookup grid and transfer dispatch form with API status |
 | API | Node.js 22, Express, health route, and tenant/site-scoped transfer routes |
 | Stock ledger | Transactional movements, reversals, opening movements, and transfer-line audit links |
 | Transfers | Set expansion, availability checks, receive-once, shortfall closure, and challan jobs |
@@ -209,7 +209,8 @@ npm run build
 
 1. Complete catalogue/site listing integration and replace temporary site IDs with site names.
 2. Replace development auth/catalog/site adapters with their owning modules.
-3. Connect live stock updates to the grid and build the transfer screens.
+3. Add transfer receiving/shortfall/challan screens and connect live stock
+   updates to the grid.
 4. Integrate organisation, item master, receiving, counts, and data loading
    through their owning modules.
 

@@ -5,8 +5,9 @@
 
 ## Current implementation
 
-- The React 18/Vite app provides a read-only stock lookup grid and API health
-  status; receiving, transfer, count, and import screens remain pending.
+- The React 18/Vite app provides a read-only stock lookup grid, API health
+  status, and a transfer dispatch form; receiving, transfer receipt/shortfall,
+  count, and import screens remain pending.
 - The Express API provides a JSON health route, consistent error handling,
   company-scoped stock reads, transfer dispatch/receipt/closure routes, and
   challan job/PDF routes.
@@ -28,8 +29,8 @@
   challan PDF generation. The development artifact store is process-local.
 - The local server's auth and catalogue adapters are development-only.
   Production startup fails until verified JWT, catalogue, organisation, and
-  site adapters are supplied. The transfer screens and authenticated live
-  updates are not implemented yet.
+  site adapters are supplied. The transfer dispatch screen is implemented;
+  receipt/shortfall screens and authenticated live updates remain pending.
 
 ## Target architecture
 
@@ -51,7 +52,7 @@ flowchart LR
 
 | Component | Responsibility | Status |
 | --- | --- | --- |
-| React web app | Variant and location views; receiving, transfers, counts, and import review | Stock grid and API status; remaining workflows pending |
+| React web app | Variant and location views; receiving, transfers, counts, and import review | Stock grid, dispatch form, and API status; remaining workflows pending |
 | Express API | Authentication, tenant and site authorization, validation, and domain operations | Health, stock, and transfer APIs; development auth/catalogue adapters only |
 | PostgreSQL + Prisma | Company-scoped records and durable stock state | Ledger and transfer persistence, migrations, constraints, and triggers |
 | Redis + BullMQ | Durable background import work and scheduled jobs | Challan PDF queue/worker; durable PDF artifact storage is pending |
