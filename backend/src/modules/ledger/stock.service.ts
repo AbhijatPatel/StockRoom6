@@ -25,8 +25,13 @@ export class StockService {
 
   async byProduct(actor: AuthContext, productId: string): Promise<StockRow[]> {
     const companyId = actor.companyId;
-    const [balances, dispatchedLines] = await Promise.all([
+    const [balances, movements, dispatchedLines] = await Promise.all([
       this.dependencies.prisma.stockBalance.findMany({
+        where: { companyId },
+        select: { skuId: true },
+        distinct: ["skuId"],
+      }),
+      this.dependencies.prisma.stockMovement.findMany({
         where: { companyId },
         select: { skuId: true },
         distinct: ["skuId"],
@@ -43,6 +48,7 @@ export class StockService {
 
     const candidateSkuIds = new Set([
       ...balances.map(({ skuId }) => skuId),
+      ...movements.map(({ skuId }) => skuId),
       ...dispatchedLines.map(({ skuId }) => skuId),
     ]);
     const skus = await Promise.all(
@@ -62,11 +68,16 @@ export class StockService {
 
     const skuById = new Map(matchingSkus.map((sku) => [sku.id, sku]));
     const skuIds = [...skuById.keys()];
-    const [siteBalances, inTransitLines] = await this.dependencies.prisma.$transaction(
+    const [siteBalances, movementTotals, inTransitLines] = await this.dependencies.prisma.$transaction(
       async (tx) =>
         Promise.all([
           tx.stockBalance.findMany({
             where: { companyId, skuId: { in: skuIds } },
+          }),
+          tx.stockMovement.groupBy({
+            by: ["skuId", "siteId"],
+            where: { companyId, skuId: { in: skuIds } },
+            _sum: { quantityDelta: true },
           }),
           tx.transferLine.findMany({
             where: {
@@ -86,20 +97,51 @@ export class StockService {
     );
 
     const rows = new Map<string, StockRow>();
+    const balanceBySiteAndSku = new Map(
+      siteBalances.map((balance) => [
+        `${balance.skuId}:${balance.siteId}`,
+        balance,
+      ]),
+    );
+
+    for (const total of movementTotals) {
+      const key = `${total.skuId}:${total.siteId}`;
+      const sku = skuById.get(total.skuId);
+      if (!sku) continue;
+      const balance = balanceBySiteAndSku.get(key);
+      const onHand = total._sum.quantityDelta ?? 0;
+      const onHold = balance?.onHold ?? 0;
+      const atTailor = balance?.atTailor ?? 0;
+      rows.set(key, {
+        skuId: total.skuId,
+        siteId: total.siteId,
+        styleCode: sku.styleCode,
+        colourCode: sku.colourCode,
+        sizeCode: sku.sizeCode,
+        on_hand: onHand,
+        in_transit: 0,
+        on_hold: onHold,
+        at_tailor: atTailor,
+        available: onHand - onHold - atTailor,
+      });
+    }
+
     for (const balance of siteBalances) {
+      const key = `${balance.skuId}:${balance.siteId}`;
+      if (rows.has(key)) continue;
       const sku = skuById.get(balance.skuId);
       if (!sku) continue;
-      rows.set(`${balance.skuId}:${balance.siteId}`, {
+      rows.set(key, {
         skuId: balance.skuId,
         siteId: balance.siteId,
         styleCode: sku.styleCode,
         colourCode: sku.colourCode,
         sizeCode: sku.sizeCode,
-        on_hand: balance.onHand,
+        on_hand: 0,
         in_transit: 0,
         on_hold: balance.onHold,
         at_tailor: balance.atTailor,
-        available: balance.onHand - balance.onHold - balance.atTailor,
+        available: -balance.onHold - balance.atTailor,
       });
     }
 

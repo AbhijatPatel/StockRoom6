@@ -5,11 +5,13 @@ import { PrismaClient } from "@prisma/client";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app.js";
+import { LedgerService } from "../src/modules/ledger/ledger.service.js";
 import type { AuthContext, CatalogSku } from "../src/modules/transfers/contracts.js";
 
 dotenv.config({ path: resolve(process.cwd(), "..", ".env") });
 
 const prisma = new PrismaClient();
+const ledger = new LedgerService(prisma);
 
 beforeAll(async () => {
   await prisma.$connect();
@@ -40,6 +42,78 @@ function stockApp(companyId: string, skus: CatalogSku[]) {
 }
 
 describe("stock routes", () => {
+  it("reports the movement sum and rejects movement updates and deletes", async () => {
+    const companyId = randomUUID();
+    const siteId = randomUUID();
+    const styleId = randomUUID();
+    const skuId = randomUUID();
+    const userId = randomUUID();
+    const sku: CatalogSku = {
+      id: skuId,
+      companyId,
+      styleId,
+      colourCode: "MAROON",
+      sizeCode: "M",
+    };
+
+    const opening = await prisma.$transaction((tx) =>
+      ledger.openingMovement(tx, {
+        companyId,
+        siteId,
+        skuId,
+        quantityDelta: 12,
+        reason: "opening stock",
+        userId,
+      }),
+    );
+    await prisma.$transaction((tx) =>
+      ledger.postMovement(tx, {
+        companyId,
+        siteId,
+        skuId,
+        quantityDelta: -3,
+        type: "SALE",
+        reason: "counter sale",
+        userId,
+      }),
+    );
+
+    expect(opening.userId).toBe(userId);
+    expect(opening.occurredAt).toBeInstanceOf(Date);
+
+    const movementTotal = await prisma.stockMovement.aggregate({
+      where: { companyId, siteId, skuId },
+      _sum: { quantityDelta: true },
+    });
+    await prisma.stockBalance.update({
+      where: {
+        companyId_skuId_siteId: { companyId, siteId, skuId },
+      },
+      data: { onHand: 99 },
+    });
+    const stockResponse = await request(stockApp(companyId, [sku]))
+      .get("/api/v1/stock")
+      .query({ productId: styleId });
+
+    expect(stockResponse.status).toBe(200);
+    expect(stockResponse.body.rows).toContainEqual(
+      expect.objectContaining({
+        skuId,
+        siteId,
+        on_hand: movementTotal._sum.quantityDelta,
+      }),
+    );
+
+    for (const method of ["put", "delete"] as const) {
+      const response = await request(stockApp(companyId, [sku]))[
+        method
+      ](`/api/v1/movements/${opening.id}`).send({ reason: "rewrite history" });
+
+      expect(response.status).toBe(404);
+      expect(response.body.error.code).toBe("NOT_FOUND");
+    }
+  });
+
   it("returns 404 when the requested product belongs to another company", async () => {
     const companyId = randomUUID();
     const otherCompanyId = randomUUID();
@@ -129,12 +203,21 @@ describe("stock routes", () => {
       colourCode: "BLACK",
       sizeCode: "S",
     };
-    await prisma.stockBalance.create({
-      data: {
+    await prisma.$transaction((tx) =>
+      ledger.openingMovement(tx, {
         companyId,
         skuId,
         siteId,
-        onHand: 10,
+        quantityDelta: 10,
+        reason: "opening stock",
+        userId: randomUUID(),
+      }),
+    );
+    await prisma.stockBalance.update({
+      where: {
+        companyId_skuId_siteId: { companyId, skuId, siteId },
+      },
+      data: {
         onHold: 3,
         atTailor: 2,
       },
