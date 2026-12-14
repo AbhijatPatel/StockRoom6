@@ -1,7 +1,7 @@
 import { Queue, Worker } from "bullmq";
 import type { PrismaClient } from "@prisma/client";
-import type { IStockEventPublisher } from "../ledger/stock-events.js";
-import { ImportsService, type IImportJobQueue } from "./imports.service.js";
+import type { IStockEventPublisher } from "../modules/ledger/stock-events.js";
+import { ImportsService, type IImportJobQueue } from "../modules/imports/imports.service.js";
 
 export const STOCK_IMPORT_QUEUE_NAME = "stockroom-imports";
 

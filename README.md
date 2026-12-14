@@ -1,203 +1,140 @@
-# StockRoom
+<p align="center">
+  <img src="web/public/stockroom-logo.png" alt="StockRoom — Inventory Core for Kashvi Apparel Retail" width="380" />
+</p>
 
-**Multi-company stock control for Kashvi Apparel Retail**
+# StockRoom — Release 1.0
 
-StockRoom is being built for a seven-site operation in Indore: five stores, one
-outlet, and one godown. Its core design treats stock as pieces at a
-company/SKU/site, with an auditable movement ledger behind every quantity
-change.
+**Multi-company retail & godown inventory control for Kashvi Apparel Retail (Indore)**
 
-> **Project status:** active development. The transactional ledger, transfer
-> dispatch/receipt/closure APIs, asynchronous challan PDFs, and company-scoped
-> stock reads are implemented behind replaceable auth and catalogue interfaces.
-> Real identity/catalogue owners, frontend workflows, and live updates remain
-> in progress. This repository does not contain client stock dumps or
-> confidential business documents.
+StockRoom tracks apparel inventory across **seven sites** — five Indore stores (`S1`–`S5`), one outlet (`OUT`, Dewas Naka), and one central godown (`GDN`, Palda) — down to the piece by **style, colour, size, and site**, backed by an **append-only stock movement ledger**, role- and site-scoped authorization, BullMQ background workers, and real-time Socket.IO updates.
 
-## Week 1 setup status
+---
 
-The technical Week 1 setup is complete:
+## Implemented Modules (Release 1.0)
 
-- [x] Team GitHub repository and protected shared workflow
-- [x] Node.js 22 target and React 18 TypeScript frontend
-- [x] PostgreSQL 16 and Redis 7 Docker Compose services
-- [x] Backend and frontend placeholder/health and stock lookup surfaces
-- [x] Prisma migrations, CI migration deployment, and append-only ledger trigger
-
-These items require client or team sign-off and are not marked complete in code:
-
-- [ ] Client BRD questions remain open until sent and answered at the client contact
-- [ ] Design approval and team role sign-off remain with the team and client
-- [ ] Data loader, purchase receiving, counts, and live updates remain later-module work
-
-## At a glance
-
-| Area | Current status |
+| Area | Implemented Capabilities |
 | --- | --- |
-| Web | React 18 stock lookup grid and transfer dispatch form with API status |
-| API | Node.js 22, Express, health route, and tenant/site-scoped transfer routes |
-| Stock ledger | Transactional movements, reversals, opening movements, and transfer-line audit links |
-| Transfers | Set expansion, availability checks, receive-once, shortfall closure, and challan jobs |
-| Stock reads | Company-scoped per-site balances, in-transit quantity, availability, and stock card |
-| Reliability | PostgreSQL tests cover reserved stock, tenant scope, running balances, and concurrent receipts |
-| Local infrastructure | Docker Compose provides PostgreSQL 16 and Redis 7 |
-| Next | Integrate verified auth/catalogue/site owners and connect live events to Socket.IO |
+| **Auth & Multi-Tenant Isolation** | `scrypt` password hashing, HMAC-SHA256 JWT tokens, company-scoped routes (`404` across tenants), `POST /api/v1/auth/login`, `GET /api/v1/auth/me`, user deactivation (`isActive`). |
+| **Organisations & Users** | Company sites (`GODOWN`, `STORE`, `OUTLET`), rack locations (`POST /api/v1/sites/:id/locations`), site activation/deactivation, staff accounts with 6 RBAC roles and per-site access assignments. |
+| **Catalogue & Sets** | Searchable styles (`GET /api/v1/products?search=`), colour/size SKUs, category/fabric/supplier/season/MRP, colour-consistent MRP validation, set ratios (e.g. `1-2-2-2-1` = 8 pcs), and set breaking (`POST /api/v1/sets/break`). |
+| **Append-Only Ledger & POS/Adjustments** | PostgreSQL trigger blocking updates/deletes on `stock_movements`; stock card audit trail (`GET /api/v1/stock/:skuId/card`); daily sold entry (`POST /api/v1/stock/daily-sale`); manual adjustments (`POST /api/v1/stock/adjustments`) with fixed reason codes and administrator approval above 20 pieces or Rs. 25,000 MRP value. |
+| **Purchase Orders & Receiving** | `POST/GET /api/v1/purchase-orders`, `POST/GET /api/v1/receipts`, partial receiving, automatic set expansion, over-receipt rejection (`409`), supplier challan/season tracking, and group-wide `firstReceiptAt` tracking per style+colour. |
+| **Transfers, Shortfalls & Challans** | Two-step `DISPATCHED` → `RECEIVED` transfers with `in_transit` tracking, availability enforcement, shortfall closure notes, store-to-godown stock requests (`/api/v1/stock-requests`), and BullMQ Challan PDFs persisted in PostgreSQL (`ChallanArtifact`). |
+| **Blind Rack Counts** | `POST/GET /api/v1/counts`, `POST /api/v1/counts/:id/approve`; expected stock hidden from `store_staff`; `store_manager` approval capped at `<= 2` pieces variance per rack (`403` above cap, routed to `godown_in_charge` or `administrator`). |
+| **Customer Holds & Tailor** | 3-day inclusive holds (`/api/v1/holds`), single 2-day Store Manager extension (`/extend`), automatic expiry sweep, and tailor allocations (`/api/v1/tailor`), excluding held/tailor stock from `available`. |
+| **Season Ageing (>90 Days)** | `/api/v1/ageing` tracks time since first receipt of `style+colour` anywhere in the company (excluding `OUTLET` sites), renders printable PDFs (`/api/v1/ageing/pdf`), and dispatches markdown transfers (`/api/v1/ageing/move-to-outlet`). |
+| **Data Loader (BullMQ + `xlsx`)** | `/api/v1/imports` parses `.xlsx`/CSV/JSON stock dumps, normalizes style codes, colours, sizes (`Free`, `XXL`, preserves numeric `38–44`), MRPs, and `dd-mm-yy` dates, skips blank-colour or negative-stock rows, guarantees file-hash + movement idempotency, and stores row-by-row reports. |
+| **Live Sync (Socket.IO)** | Authenticated JWT handshakes join company rooms (`company:<id>`) and emit post-commit `stock:changed` events so UI inventory views refresh automatically without page reload. |
+| **Web App (`web/` — React 18 + Vite)** | Views for Inventory (style pills, site grid, Stock Card / Sale / Adjustment modal), Receiving, Transfers & Store Requests, Counts, Holds & Tailor, Ageing >90d, Data Import, and Admin. |
 
-## Architecture
+---
 
-The image below shows the **target architecture** from the
-[system design](docs/system-design.md). Stock and transfer routes and a BullMQ
-challan worker are wired through interfaces. Real JWT, catalogue, organisation,
-and site-directory owners are not yet merged; production startup fails closed
-until those adapters replace the development mocks.
-
-![StockRoom target architecture: staff browser, React web app, Node.js API, PostgreSQL, Redis, and background workers](docs/images/stockroom-architecture.png)
-
-For the detailed module map, invariants, and delivery sequence, read
-[docs/system-design.md](docs/system-design.md). The [interactive architecture
-map](.archify/architecture-stockroom-inventory-core-20261206-1557/stockroom-inventory-core.html)
-shows the same system boundary visually.
-
-### Core design principles
-
-- **Stock is tracked by style, colour, and size.** A SKU is one style/colour/
-  size variant at a site. Goods received as sets expand by their fixed size
-  ratio into individual pieces; a set is not a separate on-hand unit.
-- **The ledger is the audit trail.** `stock_movement` rows are append-only;
-  corrections use reversal movements.
-- **Balances are a projection.** Conditional updates prevent a movement from
-  making on-hand stock negative or consuming pieces held for a customer or at
-  the tailor.
-- **Tenant boundaries are explicit.** Ledger reads and writes include
-  `companyId`; authenticated routes will derive it from verified user context.
-- **Transfers are two-step.** Dispatch moves stock into transit; receipt is a
-  separate confirmation. The API also records shortfalls and closes them
-  without assigning missing stock to an unconfirmed destination.
-- **Availability excludes customer holds and tailor pieces.** Those pieces
-  remain visible in stock records but cannot be sold or transferred while
-  allocated.
-
-The database constraint, append-only trigger, and ledger posting service
-implement the stock invariants today. The remaining principles describe the
-target system and are not claims that those workflows are already complete.
-
-## Repository map
+## Folder Structure
 
 ```text
-frontend/
-  src/                         React app and styles
-backend/
-  prisma/
-    schema.prisma              Ledger and transfer models
-    migrations/                PostgreSQL constraints and triggers
+web/                           React 18 + TypeScript app (Vite)
+  public/                      StockRoom logo lockup & browser favicon
   src/
-    modules/ledger/             Transactional stock movement service
-    modules/transfers/          Dispatch, receipt, shortfall, and challan jobs
-  test/                        API and PostgreSQL integration tests
-docs/
-  system-design.md             Architecture, invariants, and delivery plan
-  acceptance-checklist.md      BRD section 12 tests and current evidence
-DECISIONS.md                   Recorded choices and client questions
-compose.yaml                   Local PostgreSQL and Redis
-.github/workflows/ci.yml       Prisma setup, tests, typecheck, and build
+    api/                       Typed REST & Socket.IO clients
+    components/                Receiving, Counts, Holds & Tailor, Ageing, Import, Admin & Stock Card UI
+api/                           Node.js 22 + Express + TypeScript API
+  src/
+    modules/
+      auth/                    scrypt hashing, JWT tokens, active-user context, RBAC guards
+      organisations/           Sites, racks, staff users & deactivation
+      catalogue/               Styles, variants, search, set definitions & breaking
+      ledger/                  Immutable StockMovement ledger, stock grid, daily sales & adjustments
+      receiving/               Purchase orders & partial/set goods receipts
+      transfers/               Dispatch, receive, shortfall closure, stock requests & challan PDFs
+      counts/                  Blind rack counts & manager/admin variance approvals
+      holds/                   3-day customer holds, extensions, auto-expiry & tailor allocations
+      ageing/                  >90-day ageing report, printable PDF & Move-to-Outlet transfers
+      imports/                 xlsx/CSV normalizer & idempotent import processing
+    workers/                   BullMQ background jobs (challan.worker, challan.processor, imports.worker)
+    realtime/socket.ts         Company-isolated Socket.IO publisher
+    scripts/                   CLI helpers (run-prisma, seed-kashvi, create-user)
+  prisma/
+    schema.prisma              Multi-tenant PostgreSQL schema
+    migrations/                Constraints, triggers & Release 1.0 migrations
+  test/                        Vitest unit & live PostgreSQL/Redis integration suites
+docker-compose.yml             Local PostgreSQL 16 and Redis 7 services
+.github/workflows/ci.yml       Prisma setup, typecheck, tests, and build
+render.yaml                    Render staging/production blueprint
+docs/                          Staff guide, architecture & acceptance checklist
+README.md                      How to run it
 ```
 
-The root `package.json` and `package-lock.json` manage `backend/` and
-`frontend/` as npm workspaces.
+---
 
-## Get started (PowerShell)
+## Core Ledger & Business Invariants
+
+1. **Stock is tracked by style, colour, and size.** Set receipts/transfers expand by size ratio into individual SKU movements.
+2. **Immutable ledger.** `stock_movements` rows cannot be updated or deleted at the PostgreSQL trigger level; all adjustments post signed deltas or explicit reversals.
+3. **Reserved stock protection.** `available = on_hand - on_hold - at_tailor`. On-hold and at-tailor garments cannot be transferred out or sold from available inventory.
+4. **Site & tenant isolation.** Every read and mutation is scoped by `actor.companyId` from verified auth credentials (`404` for cross-tenant IDs), and write routes enforce `actor.siteIds`.
+
+---
+
+## Getting Started (Windows PowerShell)
 
 ### Requirements
+- **Node.js 22.x** and npm (see [`.nvmrc`](.nvmrc))
+- **Docker Desktop** (for local PostgreSQL 16 + Redis 7)
 
-- Node.js 22.x and npm (see the [root package.json](package.json) for the version requirement)
-- Docker Desktop with Docker Compose
-- Git
-
-The repository includes [`.nvmrc`](.nvmrc) for version managers. Use Node.js
-22.x; Node.js 24 is not the supported runtime for this project.
-
-Clone the repository and install dependencies from its root:
-
+### 1. Install Dependencies & Configure `.env`
 ```powershell
 git clone https://github.com/AbhijatPatel/StockRoom6.git
 Set-Location StockRoom6
 npm ci
-```
-
-Create a local environment file only if you do not already have one. The
-committed template contains variable names only; fill in local values without
-committing `.env`.
-
-```powershell
 if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 notepad .env
 ```
+Ensure `DATABASE_URL` in `.env` matches `docker-compose.yml` (default port `5433` or `5432` per `POSTGRES_PORT`) and set `REDIS_URL=redis://localhost:6379`.
 
-Start the local services and wait until they report `healthy`:
+### 2. Start PostgreSQL + Redis, Apply Migrations & Seed Kashvi Data
+Make sure Docker Desktop is running, then run:
 
 ```powershell
 docker compose up -d postgres redis
-docker compose ps
+npm run prisma:generate --workspace api
+npm run prisma:deploy --workspace api
+npm run seed --workspace api
 ```
 
-Set `DATABASE_URL` in the current PowerShell session to match your local
-PostgreSQL settings, then generate the client and apply the checked-in
-migrations:
+### 3. Create Your Admin Login (Optional)
+Create or update any staff login in `KASHVI` cleanly (wrap your chosen password in single quotes):
 
 ```powershell
-$env:DATABASE_URL = "postgresql://<user>:<password>@localhost:5432/stockroom"
-npm run prisma:generate --workspace backend
-npm run prisma:migrate --workspace backend
+npm run user:create --workspace api -- <username> '<your-password>' administrator "Full Name"
 ```
 
-Replace the URL placeholders with your local credentials. The credentials in
-`compose.yaml` are development-only and must never be reused in production.
-If port `5432` is already occupied, set `POSTGRES_PORT` and use the same port
-in `DATABASE_URL`.
+Seeded default `KASHVI` usernames created by `seed-kashvi.ts` (use `SEED_DEFAULT_PASSWORD` before running seed to set a custom shared password):
+- `admin` (`administrator`)
+- `godown` (`godown_in_charge`)
+- `merch` (`merchandiser`)
+- `mgr_s1` (`store_manager`, MG Road `S1`)
+- `staff_s1` (`store_staff`, MG Road `S1`)
+- `viewer` (`viewer`)
 
-Run the API and web app in separate terminals from the repository root:
+### 4. Start API & Web App
+Run in two separate terminals from `StockRoom6`:
 
 ```powershell
-npm run dev:backend
+# Terminal 1 — API + Socket.IO + BullMQ workers
+npm run dev:api
+
+# Terminal 2 — React 18 Vite dev server
+npm run dev:web
 ```
 
-```powershell
-npm run dev:frontend
-```
+- Web App: [http://localhost:5173](http://localhost:5173)
+- Health Check: [http://localhost:3001/api/v1/health](http://localhost:3001/api/v1/health)
 
-Open [http://localhost:5173](http://localhost:5173). The implemented health
-endpoint is [http://localhost:3001/api/v1/health](http://localhost:3001/api/v1/health).
+---
 
-## Stock read API
+## Verification, Typecheck & Build
 
-- `GET /api/v1/stock?productId=<style-id>` returns colour/size rows by site,
-  including `on_hand`, `in_transit`, `on_hold`, `at_tailor`, and `available`.
-- `GET /api/v1/stock/<sku-id>/card?siteId=<site-id>` returns ledger movements
-  with their running balance.
-
-The company scope comes from the authenticated server context, never from a
-query parameter. Until the catalogue owner provides a style-wide SKU listing,
-the lookup includes variants with a saved balance or dispatched transfer.
-
-## Transfer API foundation
-
-The backend exposes dispatch, receipt, shortfall closure, challan-job status,
-and PDF routes under `/api/v1/transfers`. Dispatch expands active sets using
-their stored colour/size ratio; receipt records actual quantities and rejects
-over-receipt or a second receive.
-
-The local server uses the environment-fed development auth context and
-in-memory catalogue adapter shown in `.env.example`. Set all `DEV_AUTH_*`
-values together to make transfer routes available locally. Production startup
-is blocked until verified JWT, catalogue, and site adapters are supplied.
-Development challan PDFs are kept in process memory and are lost when the
-backend stops; durable artifact storage is still an integration task.
-
-## Test and build
-
-The integration tests require PostgreSQL, Redis, and the migrations above.
-GitHub Actions starts both services, applies migrations, then runs the same
-checks:
+With PostgreSQL and Redis running locally (matching `.env`):
 
 ```powershell
 npm run typecheck
@@ -205,36 +142,27 @@ npm test
 npm run build
 ```
 
-## Roadmap
+All 14 `api/test/` Vitest suites (`44` tests) and both workspace builds (`tsc` + `vite build`) run via CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)).
 
-1. Complete catalogue/site listing integration and replace temporary site IDs with site names.
-2. Replace development auth/catalog/site adapters with their owning modules.
-3. Add transfer receiving/shortfall/challan screens and connect live stock
-   updates to the grid.
-4. Integrate organisation, item master, receiving, counts, and data loading
-   through their owning modules.
+---
 
-See [DECISIONS.md](DECISIONS.md) for recorded design choices and questions
-that need client confirmation.
+## Contributing & Data Safety
 
-## Contributing and data safety
+- Work on a `task/<name>` branch and open a pull request into `main`.
+- Never commit `.env`, credentials, JWT secrets, passwords, or confidential client documents/dumps (`.gitignore` excludes them automatically).
+- Stop local containers while keeping data:
+  ```powershell
+  docker compose down
+  ```
+- See [docs/staff-guide.md](docs/staff-guide.md) for staff procedures and [DECISIONS.md](DECISIONS.md) for architecture decisions.
 
-Work on a `task/<name>` branch and open a pull request for teammate review.
-Never commit `.env`, credentials, tokens, client stock files, or confidential
-BRD documents. `.gitignore` excludes local environment files and generated
-artifacts; `.env.example` documents variable names without secret values.
-
-Stop local containers while keeping their data:
-
-```powershell
-docker compose down
-```
+---
 
 ## Team 6
 
-| Member | Phase 1 module ownership |
+| Member | Module Ownership |
 | --- | --- |
-| Abhijat Patel | Ledger, Transfers |
-| Shashank Kashyap | Counts, Live Updates |
-| Tushar Ashok Popalghat | Organisation, Data Loader |
-| Kagithala Vishnu Sai | Item Master, Receiving |
+| Abhijat Patel | Ledger, Transfers & Challans |
+| Shashank Kashyap | Counts, Holds & Live Updates |
+| Tushar Ashok Popalghat | Organisation, Auth & Data Loader |
+| Kagithala Vishnu Sai | Item Master, Receiving & Ageing |

@@ -4,7 +4,7 @@ import {
   type ChallanLineSource,
 } from "../src/modules/transfers/challan.model.js";
 import { renderTransferChallan } from "../src/modules/transfers/challan.pdf.js";
-import { ChallanPdfJobProcessor } from "../src/modules/transfers/challan.processor.js";
+import { ChallanPdfJobProcessor } from "../src/workers/challan.processor.js";
 import type {
   ChallanJobData,
   IChallanArtifactStore,

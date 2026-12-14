@@ -1,5 +1,5 @@
 {
-  "name": "@stockroom/frontend",
+  "name": "@stockroom/web",
   "private": true,
   "version": "0.1.0",
   "type": "module",

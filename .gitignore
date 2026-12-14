@@ -44,9 +44,6 @@ Kashvi-BRD-v1_0.pdf
 KASHVI_document_formats.pdf
 /docs/client/
 
-# This repository uses backend/, not api/
-/api/
-
 # Other local files
 .DS_Store
 
