@@ -1,6 +1,5 @@
 <p align="center">
   <img src="web/public/stockroom-logo.png" alt="StockRoom — Inventory Core for Kashvi Apparel Retail" width="380" />
-  <img src="frontend/public/stockroom-logo.png" alt="StockRoom — Inventory Core for Kashvi Apparel Retail" width="380" />
 </p>
 
 # StockRoom — Release 1.0
@@ -8,7 +7,6 @@
 **Multi-company retail & godown inventory control for Kashvi Apparel Retail (Indore)**
 
 StockRoom tracks apparel inventory across **seven sites** — five Indore stores (`S1`–`S5`), one outlet (`OUT`, Dewas Naka), and one central godown (`GDN`, Palda) — down to the piece by **style, colour, size, and site**, backed by an **append-only stock movement ledger**, role- and site-scoped authorization, BullMQ background workers, and real-time Socket.IO updates.
-StockRoom tracks apparel inventory across **seven sites** — five Indore stores (`S1`–`S5`), one outlet (`OUT`, Dewas Naka), and one central godown (`GDN`, Palda) — down to the piece by **style, colour, size, and site**, backed by an **append-only stock movement ledger**, role- and site-scoped authorization, background job processing, and real-time updates.
 
 ---
 
@@ -33,6 +31,8 @@ StockRoom tracks apparel inventory across **seven sites** — five Indore stores
 
 ## Folder Structure
 
+![StockRoom architecture diagram](docs/images/stockroom-architecture.png)
+
 ```text
 web/                           React 18 + TypeScript app (Vite)
   public/                      StockRoom logo lockup & browser favicon
@@ -41,21 +41,7 @@ web/                           React 18 + TypeScript app (Vite)
     components/                Receiving, Counts, Holds & Tailor, Ageing, Import, Admin & Stock Card UI
 api/                           Node.js 22 + Express + TypeScript API
   src/
-| **Web App (React 18 + Vite)** | Views for Inventory (style pills, site grid, Stock Card / Sale / Adjustment modal), Receiving, Transfers & Store Requests, Counts, Holds & Tailor, Ageing >90d, Data Import, and Admin. |
-
----
-
-## Architecture & Repository Map
-
-![StockRoom architecture diagram](docs/images/stockroom-architecture.png)
-
-```text
-backend/
-  prisma/
-    schema.prisma              Multi-tenant schema (users, sites, styles, ledger, POs, counts, holds, imports)
-    migrations/                Checked-in PostgreSQL constraints, triggers & Release 1.0 schema
-  src/
-    app.ts & server.ts         Express + Socket.IO server, BullMQ queues/workers & hold expiry sweep
+    app.ts & server.ts         Express + Socket.IO server, BullMQ workers & hold expiry sweep
     modules/
       auth/                    scrypt hashing, JWT tokens, active-user context, RBAC guards
       organisations/           Sites, racks, staff users & deactivation
@@ -79,26 +65,6 @@ docker-compose.yml             Local PostgreSQL 16 and Redis 7 services
 render.yaml                    Render staging/production blueprint
 docs/                          Staff guide, architecture & acceptance checklist
 README.md                      How to run it
-      transfers/               Dispatch, receive, shortfall closure, stock requests & durable challan PDFs
-      counts/                  Blind rack counts & manager/admin variance approvals
-      holds/                   3-day customer holds, extensions, auto-expiry & tailor allocations
-      ageing/                  >90-day ageing report, printable PDF & Move-to-Outlet transfers
-      imports/                 xlsx/CSV normalizer, idempotent BullMQ worker & row reporting
-    realtime/socket.ts         Company-isolated Socket.IO publisher
-    scripts/                   Database CLI helpers (run-prisma, seed-kashvi, create-user)
-  test/                        Vitest unit & live PostgreSQL/Redis integration suites
-frontend/
-  public/                      StockRoom logo lockup & browser favicon
-  src/
-    api/                       Typed REST & Socket.IO clients
-    components/                Receiving, Counts, Holds & Tailor, Ageing, Import, Admin & Stock Card UI
-    App.tsx, TransfersPage.tsx, TransferReceivePanel.tsx
-docs/
-  staff-guide.md               Role permissions & store/godown operating guide
-  system-design.md             Architecture, invariants, and delivery notes
-  acceptance-checklist.md      Acceptance verification checklist
-compose.yaml                   Local PostgreSQL 16 & Redis 7 services
-render.yaml                    Staging/production Render deployment blueprint
 ```
 
 ---
@@ -127,7 +93,6 @@ if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 notepad .env
 ```
 Ensure `DATABASE_URL` in `.env` matches `docker-compose.yml` (default port `5433` or `5432` per `POSTGRES_PORT`) and set `REDIS_URL=redis://localhost:6379`.
-Ensure `DATABASE_URL` in `.env` matches `compose.yaml` (default port `5433` or `5432` per `POSTGRES_PORT`) and set `REDIS_URL=redis://localhost:6379`.
 
 ### 2. Start PostgreSQL + Redis, Apply Migrations & Seed Kashvi Data
 Make sure Docker Desktop is running, then run:
@@ -137,9 +102,6 @@ docker compose up -d postgres redis
 npm run prisma:generate --workspace api
 npm run prisma:deploy --workspace api
 npm run seed --workspace api
-npm run prisma:generate --workspace backend
-npm run prisma:deploy --workspace backend
-npm run seed --workspace backend
 ```
 
 ### 3. Create Your Admin Login (Optional)
@@ -147,7 +109,6 @@ Create or update any staff login in `KASHVI` cleanly (wrap your chosen password 
 
 ```powershell
 npm run user:create --workspace api -- <username> '<your-password>' administrator "Full Name"
-npm run user:create --workspace backend -- <username> '<your-password>' administrator "Full Name"
 ```
 
 Seeded default `KASHVI` usernames created by `seed-kashvi.ts` (use `SEED_DEFAULT_PASSWORD` before running seed to set a custom shared password):
@@ -167,15 +128,6 @@ npm run dev:api
 
 # Terminal 2 — React 18 Vite dev server
 npm run dev:web
-### 4. Start API & Frontend Servers
-Run in two separate terminals from `StockRoom6`:
-
-```powershell
-# Terminal 1 — API + Socket.IO + BullMQ worker
-npm run dev:backend
-
-# Terminal 2 — React 18 Vite dev server
-npm run dev:frontend
 ```
 
 - Web App: [http://localhost:5173](http://localhost:5173)
@@ -193,8 +145,7 @@ npm test
 npm run build
 ```
 
-All 14 `api/test/` Vitest suites (`44` tests) and both workspace builds (`tsc` + `vite build`) run via CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)).
-All 14 backend Vitest suites (`44` tests — unit tests + concurrent ledger, transfers, auth/RBAC, receiving, blind counts, holds, ageing, idempotent imports, and Socket.IO tenant room isolation) and both workspace builds (`tsc` + `vite build`) run cleanly via CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)).
+All 14 `api/test/` Vitest suites (`44` tests — unit tests + concurrent ledger, transfers, auth/RBAC, receiving, blind counts, holds, ageing, idempotent imports, and Socket.IO tenant room isolation) and both workspace builds (`tsc` + `vite build`) run via CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)).
 
 ---
 
