@@ -137,32 +137,44 @@ model SetEvent {
 
 
 model Company {
-  id         String      @id @default(uuid()) @db.Uuid
-  name       String      @db.VarChar(120)
-  sites      Site[]
-  staffRoles StaffRole[]
+  id                String             @id @default(uuid()) @db.Uuid
+  name              String             @db.VarChar(120)
+  code              String?            @unique @db.VarChar(64)
+  isActive          Boolean            @default(true) @map("is_active")
+  createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  sites             Site[]
+  staffRoles        StaffRole[]
+  users             User[]
+  styles            Style[]
+  purchaseOrders    PurchaseOrder[]
+  goodsReceipts     GoodsReceipt[]
+  countSessions     CountSession[]
+  customerHolds     CustomerHold[]
+  tailorAllocations TailorAllocation[]
+  importJobs        ImportJob[]
+  stockRequests     StockRequest[]
 
   @@map("companies")
 }
 
-
-
 model Site {
-  id        String     @id @default(uuid()) @db.Uuid
-  companyId String     @map("company_id") @db.Uuid
-  name      String     @db.VarChar(120)
-  type      String     @db.VarChar(30)
-  createdAt DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  id           String           @id @default(uuid()) @db.Uuid
+  companyId    String           @map("company_id") @db.Uuid
+  code         String?          @db.VarChar(32)
+  name         String           @db.VarChar(120)
+  type         String           @db.VarChar(30)
+  isActive     Boolean          @default(true) @map("is_active")
+  createdAt    DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  company   Company    @relation(fields: [companyId], references: [id], onDelete: Restrict)
-  locations Location[]
+  company      Company          @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  locations    Location[]
+  userAccesses UserSiteAccess[]
 
   @@unique([companyId, id])
   @@unique([companyId, name])
+  @@unique([companyId, code])
   @@map("sites")
 }
-
-
 
 model Location {
   id        String   @id @default(uuid()) @db.Uuid
@@ -170,6 +182,7 @@ model Location {
   siteId    String   @map("site_id") @db.Uuid
   name      String   @db.VarChar(120)
   type      String   @default("RACK") @db.VarChar(30)
+  isActive  Boolean  @default(true) @map("is_active")
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
   site Site @relation(fields: [companyId, siteId], references: [companyId, id], onDelete: Restrict)
@@ -178,7 +191,6 @@ model Location {
   @@unique([companyId, siteId, name])
   @@map("locations")
 }
-
 
 model StaffRole {
   id          String   @id @default(uuid()) @db.Uuid
@@ -194,33 +206,317 @@ model StaffRole {
   @@map("staff_roles")
 }
 
+model User {
+  id           String           @id @default(uuid()) @db.Uuid
+  companyId    String           @map("company_id") @db.Uuid
+  username     String           @db.VarChar(80)
+  name         String           @db.VarChar(120)
+  passwordHash String           @map("password_hash") @db.VarChar(255)
+  role         String           @db.VarChar(40)
+  isActive     Boolean          @default(true) @map("is_active")
+  createdAt    DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-
-model Style {
-  id        String        @id @default(uuid()) @db.Uuid
-  companyId String        @map("company_id") @db.Uuid
-  name      String        @db.VarChar(120)
-  createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
-
-  variants  ItemVariant[]
+  company      Company          @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  siteAccesses UserSiteAccess[]
 
   @@unique([companyId, id])
+  @@unique([companyId, username])
+  @@index([companyId, role])
+  @@map("users")
+}
+
+model UserSiteAccess {
+  id        String   @id @default(uuid()) @db.Uuid
+  companyId String   @map("company_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  siteId    String   @map("site_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [companyId, userId], references: [companyId, id], onDelete: Cascade)
+  site Site @relation(fields: [companyId, siteId], references: [companyId, id], onDelete: Cascade)
+
+  @@unique([companyId, userId, siteId])
+  @@index([companyId, siteId])
+  @@map("user_site_access")
+}
+
+model Style {
+  id                  String        @id @default(uuid()) @db.Uuid
+  companyId           String        @map("company_id") @db.Uuid
+  code                String?       @db.VarChar(64)
+  name                String        @db.VarChar(120)
+  category            String?       @db.VarChar(80)
+  fabric              String?       @db.VarChar(80)
+  supplier            String?       @db.VarChar(120)
+  season              String?       @db.VarChar(60)
+  defaultMrp          Int?          @map("default_mrp")
+  ageingThresholdDays Int           @default(90) @map("ageing_threshold_days")
+  isDiscontinued      Boolean       @default(false) @map("is_discontinued")
+  createdAt           DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  company             Company       @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  variants            ItemVariant[]
+
+  @@unique([companyId, id])
+  @@unique([companyId, code])
   @@index([companyId, name])
   @@map("styles")
 }
 
 model ItemVariant {
-  id        String   @id @default(uuid()) @db.Uuid
-  companyId String   @map("company_id") @db.Uuid
-  styleId   String   @map("style_id") @db.Uuid
-  code      String   @db.VarChar(64)
-  colour    String   @db.VarChar(60)
-  size      String   @db.VarChar(30)
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  id             String    @id @default(uuid()) @db.Uuid
+  companyId      String    @map("company_id") @db.Uuid
+  styleId        String    @map("style_id") @db.Uuid
+  code           String    @db.VarChar(64)
+  colour         String    @db.VarChar(60)
+  size           String    @db.VarChar(30)
+  mrp            Int?
+  firstReceiptAt DateTime? @map("first_receipt_at") @db.Timestamptz(6)
+  isActive       Boolean   @default(true) @map("is_active")
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  style     Style    @relation(fields: [companyId, styleId], references: [companyId, id], onDelete: Restrict, onUpdate: Restrict)
+  style          Style     @relation(fields: [companyId, styleId], references: [companyId, id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([companyId, code], map: "item_variants_company_code_key")
+  @@unique([companyId, styleId, colour, size], map: "item_variants_company_style_colour_size_key")
   @@index([companyId, styleId])
   @@map("item_variants")
+}
+
+model PurchaseOrder {
+  id              String              @id @default(uuid()) @db.Uuid
+  companyId       String              @map("company_id") @db.Uuid
+  poNumber        String              @map("po_number") @db.VarChar(64)
+  supplier        String              @db.VarChar(120)
+  siteId          String              @map("site_id") @db.Uuid
+  season          String              @db.VarChar(60)
+  status          String              @default("OPEN") @db.VarChar(20)
+  createdByUserId String              @map("created_by_user_id") @db.Uuid
+  createdAt       DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  company         Company             @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  lines           PurchaseOrderLine[]
+  receipts        GoodsReceipt[]
+
+  @@unique([companyId, id])
+  @@unique([companyId, poNumber])
+  @@index([companyId, siteId, status])
+  @@map("purchase_orders")
+}
+
+model PurchaseOrderLine {
+  id                String             @id @default(uuid()) @db.Uuid
+  companyId         String             @map("company_id") @db.Uuid
+  purchaseOrderId   String             @map("purchase_order_id") @db.Uuid
+  skuId             String?            @map("sku_id") @db.Uuid
+  setDefinitionId   String?            @map("set_definition_id") @db.Uuid
+  colourCode        String?            @map("colour_code") @db.VarChar(60)
+  quantityOrdered   Int                @map("quantity_ordered")
+  quantityReceived  Int                @default(0) @map("quantity_received")
+
+  purchaseOrder     PurchaseOrder      @relation(fields: [companyId, purchaseOrderId], references: [companyId, id], onDelete: Restrict)
+  receiptLines      GoodsReceiptLine[]
+
+  @@unique([companyId, id])
+  @@index([companyId, purchaseOrderId])
+  @@map("purchase_order_lines")
+}
+
+model GoodsReceipt {
+  id                    String             @id @default(uuid()) @db.Uuid
+  companyId             String             @map("company_id") @db.Uuid
+  purchaseOrderId       String             @map("purchase_order_id") @db.Uuid
+  siteId                String             @map("site_id") @db.Uuid
+  supplierChallanNumber String             @map("supplier_challan_number") @db.VarChar(80)
+  season                String             @db.VarChar(60)
+  receivedByUserId      String             @map("received_by_user_id") @db.Uuid
+  receivedAt            DateTime           @default(now()) @map("received_at") @db.Timestamptz(6)
+
+  company               Company            @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  purchaseOrder         PurchaseOrder      @relation(fields: [companyId, purchaseOrderId], references: [companyId, id], onDelete: Restrict)
+  lines                 GoodsReceiptLine[]
+
+  @@unique([companyId, id])
+  @@index([companyId, purchaseOrderId, receivedAt])
+  @@map("goods_receipts")
+}
+
+model GoodsReceiptLine {
+  id                  String            @id @default(uuid()) @db.Uuid
+  companyId           String            @map("company_id") @db.Uuid
+  goodsReceiptId      String            @map("goods_receipt_id") @db.Uuid
+  purchaseOrderLineId String            @map("purchase_order_line_id") @db.Uuid
+  skuId               String?           @map("sku_id") @db.Uuid
+  setDefinitionId     String?           @map("set_definition_id") @db.Uuid
+  colourCode          String?           @map("colour_code") @db.VarChar(60)
+  quantityReceived    Int               @map("quantity_received")
+  piecesAdded         Int               @map("pieces_added")
+
+  goodsReceipt        GoodsReceipt      @relation(fields: [companyId, goodsReceiptId], references: [companyId, id], onDelete: Restrict)
+  purchaseOrderLine   PurchaseOrderLine @relation(fields: [companyId, purchaseOrderLineId], references: [companyId, id], onDelete: Restrict)
+
+  @@index([companyId, goodsReceiptId])
+  @@map("goods_receipt_lines")
+}
+
+model StockRequest {
+  id                String   @id @default(uuid()) @db.Uuid
+  companyId         String   @map("company_id") @db.Uuid
+  fromSiteId        String   @map("from_site_id") @db.Uuid
+  toSiteId          String   @map("to_site_id") @db.Uuid
+  skuId             String   @map("sku_id") @db.Uuid
+  quantityRequested Int      @map("quantity_requested")
+  status            String   @default("PENDING") @db.VarChar(20)
+  note              String?  @db.VarChar(500)
+  requestedByUserId String   @map("requested_by_user_id") @db.Uuid
+  transferId        String?  @map("transfer_id") @db.Uuid
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  company           Company  @relation(fields: [companyId], references: [id], onDelete: Restrict)
+
+  @@unique([companyId, id])
+  @@index([companyId, status, createdAt])
+  @@map("stock_requests")
+}
+
+model CountSession {
+  id               String      @id @default(uuid()) @db.Uuid
+  companyId        String      @map("company_id") @db.Uuid
+  siteId           String      @map("site_id") @db.Uuid
+  locationId       String?     @map("location_id") @db.Uuid
+  rackLabel        String      @map("rack_label") @db.VarChar(120)
+  status           String      @default("PENDING_APPROVAL") @db.VarChar(24)
+  countedByUserId  String      @map("counted_by_user_id") @db.Uuid
+  countedAt        DateTime    @default(now()) @map("counted_at") @db.Timestamptz(6)
+  approvedByUserId String?     @map("approved_by_user_id") @db.Uuid
+  approvedAt       DateTime?   @map("approved_at") @db.Timestamptz(6)
+  approvalNote     String?     @map("approval_note") @db.VarChar(500)
+
+  company          Company     @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  lines            CountLine[]
+
+  @@unique([companyId, id])
+  @@index([companyId, siteId, status, countedAt])
+  @@map("count_sessions")
+}
+
+model CountLine {
+  id               String       @id @default(uuid()) @db.Uuid
+  companyId        String       @map("company_id") @db.Uuid
+  countSessionId   String       @map("count_session_id") @db.Uuid
+  skuId            String       @map("sku_id") @db.Uuid
+  observedQuantity Int          @map("observed_quantity")
+  expectedQuantity Int          @map("expected_quantity")
+  difference       Int
+  reason           String       @db.VarChar(40)
+  reasonNote       String?      @map("reason_note") @db.VarChar(500)
+
+  countSession     CountSession @relation(fields: [companyId, countSessionId], references: [companyId, id], onDelete: Restrict)
+
+  @@unique([companyId, id])
+  @@index([companyId, countSessionId])
+  @@map("count_lines")
+}
+
+model CustomerHold {
+  id               String    @id @default(uuid()) @db.Uuid
+  companyId        String    @map("company_id") @db.Uuid
+  siteId           String    @map("site_id") @db.Uuid
+  skuId            String    @map("sku_id") @db.Uuid
+  quantity         Int
+  customerName     String    @map("customer_name") @db.VarChar(120)
+  customerPhone    String    @map("customer_phone") @db.VarChar(30)
+  placedByUserId   String    @map("placed_by_user_id") @db.Uuid
+  placedAt         DateTime  @default(now()) @map("placed_at") @db.Timestamptz(6)
+  expiresAt        DateTime  @map("expires_at") @db.Timestamptz(6)
+  extendedCount    Int       @default(0) @map("extended_count")
+  status           String    @default("ACTIVE") @db.VarChar(20)
+  releasedAt       DateTime? @map("released_at") @db.Timestamptz(6)
+  releasedByUserId String?   @map("released_by_user_id") @db.Uuid
+
+  company          Company   @relation(fields: [companyId], references: [id], onDelete: Restrict)
+
+  @@unique([companyId, id])
+  @@index([companyId, siteId, status, expiresAt])
+  @@map("customer_holds")
+}
+
+model TailorAllocation {
+  id                String    @id @default(uuid()) @db.Uuid
+  companyId         String    @map("company_id") @db.Uuid
+  siteId            String    @map("site_id") @db.Uuid
+  skuId             String    @map("sku_id") @db.Uuid
+  quantity          Int
+  tailorName        String    @map("tailor_name") @db.VarChar(120)
+  dueBackAt         DateTime  @map("due_back_at") @db.Timestamptz(6)
+  note              String?   @db.VarChar(500)
+  status            String    @default("AT_TAILOR") @db.VarChar(20)
+  allocatedByUserId String    @map("allocated_by_user_id") @db.Uuid
+  allocatedAt       DateTime  @default(now()) @map("allocated_at") @db.Timestamptz(6)
+  returnedAt        DateTime? @map("returned_at") @db.Timestamptz(6)
+  returnedByUserId  String?   @map("returned_by_user_id") @db.Uuid
+
+  company           Company   @relation(fields: [companyId], references: [id], onDelete: Restrict)
+
+  @@unique([companyId, id])
+  @@index([companyId, siteId, status, dueBackAt])
+  @@map("tailor_allocations")
+}
+
+model ImportJob {
+  id                   String            @id @default(uuid()) @db.Uuid
+  companyId            String            @map("company_id") @db.Uuid
+  fileName             String            @map("file_name") @db.VarChar(255)
+  fileHash             String            @map("file_hash") @db.VarChar(64)
+  status               String            @default("QUEUED") @db.VarChar(20)
+  totalRows            Int               @default(0) @map("total_rows")
+  loadedAsIsCount      Int               @default(0) @map("loaded_as_is_count")
+  loadedCorrectedCount Int               @default(0) @map("loaded_corrected_count")
+  skippedCount         Int               @default(0) @map("skipped_count")
+  duplicateOfJobId     String?           @map("duplicate_of_job_id") @db.Uuid
+  createdByUserId      String            @map("created_by_user_id") @db.Uuid
+  createdAt            DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  completedAt          DateTime?         @map("completed_at") @db.Timestamptz(6)
+  errorMessage         String?           @map("error_message") @db.VarChar(500)
+
+  company              Company           @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  rows                 ImportRowResult[]
+
+  @@unique([companyId, id])
+  @@index([companyId, fileHash])
+  @@map("import_jobs")
+}
+
+model ImportRowResult {
+  id                  String    @id @default(uuid()) @db.Uuid
+  companyId           String    @map("company_id") @db.Uuid
+  importJobId         String    @map("import_job_id") @db.Uuid
+  rowNumber           Int       @map("row_number")
+  rawStyleCode        String    @map("raw_style_code") @db.VarChar(120)
+  normalizedStyleCode String?   @map("normalized_style_code") @db.VarChar(64)
+  rawColour           String?   @map("raw_colour") @db.VarChar(80)
+  normalizedColour    String?   @map("normalized_colour") @db.VarChar(60)
+  rawSize             String?   @map("raw_size") @db.VarChar(60)
+  normalizedSize      String?   @map("normalized_size") @db.VarChar(30)
+  outcome             String    @db.VarChar(30)
+  reason              String?   @db.VarChar(500)
+  correctionsApplied  Json?     @map("corrections_applied") @db.JsonB
+
+  importJob           ImportJob @relation(fields: [companyId, importJobId], references: [companyId, id], onDelete: Cascade)
+
+  @@index([companyId, importJobId, rowNumber])
+  @@map("import_row_results")
+}
+
+model ChallanArtifact {
+  id            String   @id @default(uuid()) @db.Uuid
+  companyId     String   @map("company_id") @db.Uuid
+  transferId    String   @map("transfer_id") @db.Uuid
+  challanNumber String   @map("challan_number") @db.VarChar(80)
+  pdfBytes      Bytes    @map("pdf_bytes")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([companyId, transferId])
+  @@map("challan_artifacts")
 }

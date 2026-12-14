@@ -1,16 +1,45 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  clearAuthSession,
+  getStoredUser,
+  type StoredUserSession,
+} from "./api/client";
+import {
+  loginUser,
+  searchProducts,
+  type ProductStyle,
+} from "./api/modules";
+import { subscribeToStockUpdates } from "./api/realtime";
 import { fetchStockByProduct, type StockRow } from "./api/stock";
 import { apiUrl } from "./api/url";
+import AdminPage from "./components/AdminPage";
+import AgeingPage from "./components/AgeingPage";
+import CountsPage from "./components/CountsPage";
+import HoldsTailorPage from "./components/HoldsTailorPage";
+import ImportPage from "./components/ImportPage";
+import ReceivingPage from "./components/ReceivingPage";
+import StockCardModal from "./components/StockCardModal";
 import TransfersPage from "./TransfersPage";
+
+type AppView =
+  | "inventory"
+  | "receiving"
+  | "transfers"
+  | "counts"
+  | "holds"
+  | "ageing"
+  | "imports"
+  | "admin";
 
 const demoProductId = import.meta.env.VITE_DEMO_PRODUCT_ID;
 
-const SIZE_ORDER = ["S", "M", "L", "XL", "XXL"];
+const SIZE_ORDER = ["S", "M", "L", "XL", "XXL", "3XL", "Free"];
 const productIdPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 interface SiteStockGroup {
   siteId: string;
+  siteLabel: string;
   colours: string[];
   sizes: string[];
   knownVariants: Set<string>;
@@ -32,23 +61,29 @@ function groupRowsBySite(rows: StockRow[]): SiteStockGroup[] {
   const knownVariants = new Set(
     rows.map((row) => `${row.colourCode}:${row.sizeCode}`),
   );
-  const bySite = new Map<string, Map<string, StockRow>>();
+  const bySite = new Map<string, { label: string; map: Map<string, StockRow> }>();
 
   for (const row of rows) {
-    const variants = bySite.get(row.siteId) ?? new Map<string, StockRow>();
-    variants.set(`${row.colourCode}:${row.sizeCode}`, row);
-    bySite.set(row.siteId, variants);
+    const existing = bySite.get(row.siteId) ?? {
+      label: row.siteCode && row.siteName
+        ? `${row.siteCode} — ${row.siteName}`
+        : row.siteName ?? `Site ${row.siteId.slice(0, 8)}`,
+      map: new Map<string, StockRow>(),
+    };
+    existing.map.set(`${row.colourCode}:${row.sizeCode}`, row);
+    bySite.set(row.siteId, existing);
   }
 
   return [...bySite.entries()]
-    .map(([siteId, rowsByVariant]) => ({
+    .map(([siteId, entry]) => ({
       siteId,
+      siteLabel: entry.label,
       colours,
       sizes,
       knownVariants,
-      rowsByVariant,
+      rowsByVariant: entry.map,
     }))
-    .sort((left, right) => left.siteId.localeCompare(right.siteId));
+    .sort((left, right) => left.siteLabel.localeCompare(right.siteLabel));
 }
 
 interface HealthState {
@@ -73,18 +108,79 @@ function isHealthState(value: unknown): value is HealthState {
 }
 
 export default function App() {
-  const [activeView, setActiveView] = useState<"inventory" | "transfers">(
-    "inventory",
-  );
+  const [activeView, setActiveView] = useState<AppView>("inventory");
+  const [userSession, setUserSession] = useState<StoredUserSession | null>(() => getStoredUser());
+  const [showLoginModal, setShowLoginModal] = useState(false);
+  const [loginCompanyCode, setLoginCompanyCode] = useState("KASHVI");
+  const [loginUsername, setLoginUsername] = useState("");
+  const [loginPassword, setLoginPassword] = useState("");
+  const [loginError, setLoginError] = useState<string | null>(null);
+
+  const [socketConnected, setSocketConnected] = useState(false);
   const [health, setHealth] = useState<HealthState | null>(null);
   const [healthError, setHealthError] = useState<string | null>(null);
+  const [catalogueQuery, setCatalogueQuery] = useState("");
+  const [catalogueMatches, setCatalogueMatches] = useState<ProductStyle[]>([]);
   const [productId, setProductId] = useState(demoProductId ?? "");
   const [searchedProductId, setSearchedProductId] = useState<string | null>(null);
   const [stockRows, setStockRows] = useState<StockRow[] | null>(null);
   const [stockError, setStockError] = useState<string | null>(null);
   const [stockLoading, setStockLoading] = useState(false);
+  const [selectedCardRow, setSelectedCardRow] = useState<StockRow | null>(null);
   const stockRequest = useRef<AbortController | null>(null);
   const requestSequence = useRef(0);
+
+  const loadStockForId = useCallback(async (normalizedId: string) => {
+    stockRequest.current?.abort();
+    const requestId = ++requestSequence.current;
+
+    if (!productIdPattern.test(normalizedId)) {
+      setStockRows(null);
+      setSearchedProductId(null);
+      setStockError("Enter a valid product ID (UUID).");
+      setStockLoading(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    stockRequest.current = controller;
+    setStockLoading(true);
+    setStockError(null);
+
+    try {
+      const rows = await fetchStockByProduct(normalizedId, controller.signal);
+      if (requestId !== requestSequence.current) return;
+      setStockRows(rows);
+      setSearchedProductId(normalizedId);
+    } catch (reason: unknown) {
+      if (controller.signal.aborted || requestId !== requestSequence.current) {
+        return;
+      }
+      setStockError(
+        reason instanceof Error ? reason.message : "The stock request failed.",
+      );
+    } finally {
+      if (requestId === requestSequence.current) {
+        setStockLoading(false);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    void searchProducts("").then(setCatalogueMatches).catch(() => {});
+  }, [userSession]);
+
+  useEffect(() => {
+    const disconnect = subscribeToStockUpdates(
+      () => {
+        if (searchedProductId) {
+          void loadStockForId(searchedProductId);
+        }
+      },
+      setSocketConnected,
+    );
+    return disconnect;
+  }, [searchedProductId, userSession, loadStockForId]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -126,40 +222,23 @@ export default function App() {
 
   async function searchStock(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    stockRequest.current?.abort();
-    const requestId = ++requestSequence.current;
-    const normalizedId = productId.trim();
+    await loadStockForId(productId.trim());
+  }
 
-    if (!productIdPattern.test(normalizedId)) {
-      setStockRows(null);
-      setSearchedProductId(null);
-      setStockError("Enter a valid product ID (UUID).");
-      setStockLoading(false);
-      return;
-    }
-
-    const controller = new AbortController();
-    stockRequest.current = controller;
-    setStockLoading(true);
-    setStockError(null);
-    setStockRows(null);
-
+  async function handleLoginSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setLoginError(null);
     try {
-      const rows = await fetchStockByProduct(normalizedId, controller.signal);
-      if (requestId !== requestSequence.current) return;
-      setStockRows(rows);
-      setSearchedProductId(normalizedId);
-    } catch (reason: unknown) {
-      if (controller.signal.aborted || requestId !== requestSequence.current) {
-        return;
-      }
-      setStockError(
-        reason instanceof Error ? reason.message : "The stock request failed.",
-      );
-    } finally {
-      if (requestId === requestSequence.current) {
-        setStockLoading(false);
-      }
+      const session = await loginUser({
+        username: loginUsername.trim(),
+        password: loginPassword,
+        ...(loginCompanyCode.trim() ? { companyCode: loginCompanyCode.trim() } : {}),
+      });
+      setUserSession(session.user);
+      setLoginPassword("");
+      setShowLoginModal(false);
+    } catch (err) {
+      setLoginError(err instanceof Error ? err.message : "Invalid login credentials.");
     }
   }
 
@@ -175,64 +254,43 @@ export default function App() {
         <a
           className="brand"
           href="#stock"
-          aria-label="StockRoom stock lookup"
+          aria-label="StockRoom — Kashvi Apparel Retail home"
           onClick={() => setActiveView("inventory")}
         >
-          <span className="brand-mark" aria-hidden="true">
-            S
-          </span>
-          <span>
-            <strong>stockroom</strong>
-            <small>INVENTORY CONTROL</small>
+          <span className="brand-logo-card">
+            <img
+              className="brand-logo-img"
+              src="/stockroom-logo.png"
+              alt="StockRoom — Inventory Core for Kashvi Apparel Retail"
+            />
           </span>
         </a>
 
         <div className="workspace-label">WORKSPACE</div>
         <nav className="primary-nav" aria-label="Main navigation">
-          <button
-            className="nav-item"
-            type="button"
-            onClick={() => setActiveView("inventory")}
-          >
-            <span className="nav-icon" aria-hidden="true">
-              ◫
-            </span>
-            Overview
-          </button>
-          <button
-            className={`nav-item ${activeView === "inventory" ? "active" : ""}`}
-            type="button"
-            onClick={() => setActiveView("inventory")}
-            aria-current={activeView === "inventory" ? "page" : undefined}
-          >
-            <span className="nav-icon" aria-hidden="true">
-              ▦
-            </span>
-            Inventory
-          </button>
-          <span className="nav-item unavailable" aria-disabled="true">
-            <span className="nav-icon" aria-hidden="true">
-              ↙
-            </span>
-            Receiving
-          </span>
-          <button
-            className={`nav-item ${activeView === "transfers" ? "active" : ""}`}
-            type="button"
-            onClick={() => setActiveView("transfers")}
-            aria-current={activeView === "transfers" ? "page" : undefined}
-          >
-            <span className="nav-icon" aria-hidden="true">
-              ⇄
-            </span>
-            Transfers
-          </button>
-          <span className="nav-item unavailable" aria-disabled="true">
-            <span className="nav-icon" aria-hidden="true">
-              ☷
-            </span>
-            Counts
-          </span>
+          {(
+            [
+              ["inventory", "▦", "Inventory"],
+              ["receiving", "↙", "Receiving"],
+              ["transfers", "⇄", "Transfers"],
+              ["counts", "☷", "Counts"],
+              ["holds", "⚑", "Holds & Tailor"],
+              ["ageing", "◔", "Ageing >90d"],
+              ["imports", "⇪", "Data Import"],
+              ["admin", "⚙", "Admin"],
+            ] as const
+          ).map(([view, icon, label]) => (
+            <button
+              key={view}
+              className={`nav-item ${activeView === view ? "active" : ""}`}
+              type="button"
+              onClick={() => setActiveView(view)}
+              aria-current={activeView === view ? "page" : undefined}
+            >
+              <span className="nav-icon" aria-hidden="true">{icon}</span>
+              {label}
+            </button>
+          ))}
         </nav>
 
         <div className="sidebar-note">
@@ -242,34 +300,101 @@ export default function App() {
 
         <div className="sidebar-footer">
           <span className="avatar" aria-hidden="true">
-            SR
+            {userSession ? userSession.name.slice(0, 2).toUpperCase() : "SR"}
           </span>
           <span>
-            <strong>{demoProductId ? "Staging preview" : "Local preview"}</strong>
-            <small>{demoProductId ? "Sample inventory" : "Development workspace"}</small>
+            <strong>{userSession ? userSession.name : "Development Mode"}</strong>
+            <small>{userSession ? `${userSession.role} · ${userSession.companyName}` : "Sign in for staff role"}</small>
           </span>
-          <span className="footer-dots" aria-hidden="true">
-            ···
-          </span>
+          {userSession ? (
+            <button
+              type="button"
+              className="secondary-btn"
+              onClick={() => {
+                clearAuthSession();
+                setUserSession(null);
+              }}
+            >
+              Out
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="secondary-btn"
+              onClick={() => setShowLoginModal(true)}
+            >
+              Sign in
+            </button>
+          )}
         </div>
       </aside>
 
       <div className="main-column">
         <header className="topbar">
           <div className="breadcrumb">
-            <span>Workspace</span>
+            <span>{userSession?.companyName ?? "Kashvi Apparel Retail"}</span>
             <span className="breadcrumb-slash">/</span>
-            <strong>{activeView === "inventory" ? "Inventory" : "Transfers"}</strong>
+            <strong>{activeView}</strong>
           </div>
-          <div
-            className={`service-status ${health ? "is-online" : healthError ? "is-offline" : "is-checking"}`}
-            role="status"
-            aria-live="polite"
-          >
-            <span className="status-dot" />
-            {health ? "API connected" : healthError ? "API unavailable" : "Checking API"}
+          <div className="topbar-statuses">
+            <span className={`service-status ${socketConnected ? "is-online" : "is-checking"}`}>
+              <span className="status-dot" />
+              {socketConnected ? "Live synced" : "Socket idle"}
+            </span>
+            <div
+              className={`service-status ${health ? "is-online" : healthError ? "is-offline" : "is-checking"}`}
+              role="status"
+              aria-live="polite"
+            >
+              <span className="status-dot" />
+              {health ? "API connected" : healthError ? "API unavailable" : "Checking API"}
+            </div>
           </div>
         </header>
+
+        {showLoginModal && (
+          <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Staff sign in">
+            <div className="modal-panel" style={{ maxWidth: 420 }}>
+              <div className="modal-header">
+                <div>
+                  <img
+                    className="modal-brand-logo"
+                    src="/stockroom-logo.png"
+                    alt="StockRoom — Inventory Core"
+                  />
+                  <p className="eyebrow" style={{ marginTop: 8 }}>STAFF AUTHENTICATION</p>
+                  <h3>Sign in to StockRoom</h3>
+                </div>
+                <button type="button" className="secondary-btn" onClick={() => setShowLoginModal(false)}>
+                  Close
+                </button>
+              </div>
+              {loginError && <div className="error-banner" role="alert">{loginError}</div>}
+              <form className="stacked-form" onSubmit={(e) => void handleLoginSubmit(e)}>
+                <label>
+                  <span>Company Code (optional)</span>
+                  <input
+                    value={loginCompanyCode}
+                    onChange={(e) => setLoginCompanyCode(e.target.value)}
+                    placeholder="KASHVI"
+                  />
+                </label>
+                <label>
+                  <span>Username</span>
+                  <input value={loginUsername} onChange={(e) => setLoginUsername(e.target.value)} required />
+                </label>
+                <label>
+                  <span>Password</span>
+                  <input type="password" value={loginPassword} onChange={(e) => setLoginPassword(e.target.value)} required />
+                </label>
+                <p className="search-help">
+                  Seeded Kashvi accounts (`KASHVI`): `admin`, `godown`, `merch`, `mgr_s1`, `staff_s1`, `viewer`. Admins can create additional staff usernames under Admin.
+                </p>
+                <button className="primary-btn" type="submit">Sign in</button>
+              </form>
+            </div>
+          </div>
+        )}
 
         {activeView === "inventory" ? (
         <main id="stock" className="page-content stock-page">
@@ -335,6 +460,37 @@ export default function App() {
               </div>
 
               <form className="stock-search" onSubmit={(event) => void searchStock(event)}>
+                <label htmlFor="catalogue-search">Search catalogue by style code or name</label>
+                <div className="stock-search-controls" style={{ marginBottom: 10 }}>
+                  <input
+                    id="catalogue-search"
+                    placeholder="e.g. KR-1042 or Anarkali"
+                    value={catalogueQuery}
+                    onChange={(e) => {
+                      const next = e.target.value;
+                      setCatalogueQuery(next);
+                      void searchProducts(next).then(setCatalogueMatches).catch(() => {});
+                    }}
+                  />
+                </div>
+                {catalogueMatches.length > 0 && (
+                  <div className="catalogue-pills">
+                    {catalogueMatches.slice(0, 8).map((style) => (
+                      <button
+                        key={style.id}
+                        type="button"
+                        className="secondary-btn"
+                        onClick={() => {
+                          setProductId(style.id);
+                          void loadStockForId(style.id);
+                        }}
+                      >
+                        {style.code ?? style.name} · {style.name}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
                 <label htmlFor="product-id">Product ID (UUID)</label>
                 <div className="stock-search-controls">
                   <input
@@ -350,9 +506,7 @@ export default function App() {
                   </button>
                 </div>
                 <p className="search-help">
-                  {demoProductId
-                    ? "Search the prefilled product ID to see sample stock."
-                    : "Use a product ID from the catalogue. This screen does not change stock."}
+                  Click any style pill above or enter a product UUID. Click a size cell below to open its Stock Card, Daily Sale, or Manual Adjustment.
                 </p>
               </form>
 
@@ -392,9 +546,9 @@ export default function App() {
                         <article className="site-stock-card" key={site.siteId}>
                           <header className="site-stock-heading">
                             <h4 title={site.siteId}>
-                              Site ID {site.siteId.slice(0, 8)}
+                              {site.siteLabel}
                             </h4>
-                            <span>Read only</span>
+                            <span>Click cell for Stock Card</span>
                           </header>
                           <div className="stock-grid-scroll">
                             <table className="stock-grid">
@@ -440,12 +594,23 @@ export default function App() {
 
                                       return (
                                         <td key={size}>
-                                          <span
-                                            className="stock-cell-values"
-                                            aria-label={`${colour} ${size}: on hand ${values[0]}, in transit ${values[1]}, on hold ${values[2]}, at tailor ${values[3]}, available ${values[4]}`}
-                                          >
-                                            {values.join("/")}
-                                          </span>
+                                          {row ? (
+                                            <button
+                                              type="button"
+                                              className="stock-cell-btn"
+                                              onClick={() => setSelectedCardRow(row)}
+                                              aria-label={`${colour} ${size}: on hand ${values[0]}, in transit ${values[1]}, on hold ${values[2]}, at tailor ${values[3]}, available ${values[4]}`}
+                                            >
+                                              {values.join("/")}
+                                            </button>
+                                          ) : (
+                                            <span
+                                              className="stock-cell-values"
+                                              aria-label={`${colour} ${size}: 0`}
+                                            >
+                                              {values.join("/")}
+                                            </span>
+                                          )}
                                         </td>
                                       );
                                     })}
@@ -533,8 +698,32 @@ export default function App() {
             <span>{stockRows ? "Company-scoped view · Read only" : demoProductId ? "Staging preview" : "Local development preview"}</span>
           </footer>
         </main>
-        ) : (
+        ) : activeView === "receiving" ? (
+          <ReceivingPage />
+        ) : activeView === "transfers" ? (
           <TransfersPage />
+        ) : activeView === "counts" ? (
+          <CountsPage />
+        ) : activeView === "holds" ? (
+          <HoldsTailorPage />
+        ) : activeView === "ageing" ? (
+          <AgeingPage />
+        ) : activeView === "imports" ? (
+          <ImportPage />
+        ) : (
+          <AdminPage />
+        )}
+
+        {selectedCardRow && (
+          <StockCardModal
+            row={selectedCardRow}
+            onClose={() => setSelectedCardRow(null)}
+            onChanged={() => {
+              if (searchedProductId) {
+                void loadStockForId(searchedProductId);
+              }
+            }}
+          />
         )}
       </div>
     </div>

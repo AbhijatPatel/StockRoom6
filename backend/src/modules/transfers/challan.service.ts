@@ -1,3 +1,4 @@
+import type { PrismaClient } from "@prisma/client";
 import { AppError } from "../../middleware/errors.js";
 import type { TransferDependencies } from "./contracts.js";
 import type {
@@ -97,6 +98,44 @@ export class InMemoryChallanArtifactStore implements IChallanArtifactStore {
 
   private key(companyId: string, transferId: string): string {
     return `${companyId}:${transferId}`;
+  }
+}
+
+export class DbChallanArtifactStore implements IChallanArtifactStore {
+  constructor(private readonly prisma: PrismaClient) {}
+
+  async save(companyId: string, transferId: string, pdf: Buffer): Promise<void> {
+    const transfer = await this.prisma.transfer.findFirst({
+      where: { id: transferId, companyId },
+      select: { challanNumber: true },
+    });
+    const challanNumber = transfer?.challanNumber ?? `TR-${transferId.toUpperCase()}`;
+
+    await this.prisma.challanArtifact.upsert({
+      where: {
+        companyId_transferId: { companyId, transferId },
+      },
+      create: {
+        companyId,
+        transferId,
+        challanNumber,
+        pdfBytes: Buffer.from(pdf),
+      },
+      update: {
+        challanNumber,
+        pdfBytes: Buffer.from(pdf),
+      },
+    });
+  }
+
+  async read(companyId: string, transferId: string): Promise<Buffer | null> {
+    const artifact = await this.prisma.challanArtifact.findUnique({
+      where: {
+        companyId_transferId: { companyId, transferId },
+      },
+      select: { pdfBytes: true },
+    });
+    return artifact ? Buffer.from(artifact.pdfBytes) : null;
   }
 }
 

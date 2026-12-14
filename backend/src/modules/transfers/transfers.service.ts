@@ -82,6 +82,8 @@ function sizeRatioEntries(value: Prisma.JsonValue): Array<[string, number]> {
   return entries as Array<[string, number]>;
 }
 
+export type TransferStatus = "DISPATCHED" | "RECEIVED" | "CLOSED";
+
 export class TransferService {
   private readonly ledger: LedgerService;
 
@@ -90,6 +92,54 @@ export class TransferService {
       dependencies.prisma,
       dependencies.stockEventPublisher,
     );
+  }
+
+  async list(
+    actor: AuthContext,
+    options: { status?: TransferStatus } = {},
+  ): Promise<Transfer[]> {
+    if (actor.siteIds.length === 0) {
+      return [];
+    }
+
+    return this.dependencies.prisma.transfer.findMany({
+      where: {
+        companyId: actor.companyId,
+        ...(options.status ? { status: options.status } : {}),
+        OR: [
+          { fromSiteId: { in: actor.siteIds } },
+          { toSiteId: { in: actor.siteIds } },
+        ],
+      },
+      include: {
+        lines: { orderBy: { id: "asc" } },
+      },
+      orderBy: { dispatchedAt: "desc" },
+      take: 50,
+    });
+  }
+
+  async getById(actor: AuthContext, transferId: string): Promise<Transfer> {
+    const transfer = await this.dependencies.prisma.transfer.findFirst({
+      where: { id: transferId, companyId: actor.companyId },
+      include: {
+        lines: { orderBy: { id: "asc" } },
+      },
+    });
+    if (!transfer) {
+      throw new AppError(404, "NOT_FOUND", "Transfer not found.");
+    }
+    if (
+      !actor.siteIds.includes(transfer.fromSiteId) &&
+      !actor.siteIds.includes(transfer.toSiteId)
+    ) {
+      throw new AppError(
+        403,
+        "SITE_ACCESS_DENIED",
+        "You do not have access to this transfer.",
+      );
+    }
+    return transfer;
   }
 
   async dispatch(actor: AuthContext, input: DispatchTransferInput): Promise<Transfer> {

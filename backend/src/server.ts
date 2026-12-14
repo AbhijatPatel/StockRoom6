@@ -1,7 +1,13 @@
+import { createServer } from "node:http";
 import { PrismaClient } from "@prisma/client";
-import { createApp } from "./app.js";
+import { createApp, getAllowedOrigins } from "./app.js";
 import { env } from "./config/env.js";
 import { createStagingDemo } from "./config/staging-demo.js";
+import { JwtAuthContext } from "./modules/auth/auth.service.js";
+import { PrismaCatalogService, PrismaSiteDirectory } from "./modules/catalogue/catalogue.service.js";
+import { expireDueHolds } from "./modules/holds/holds.service.js";
+import { BullMqImportJobQueue, BullMqImportWorker } from "./modules/imports/imports.queue.js";
+import type { IStockEventPublisher, StockChangedEvent } from "./modules/ledger/stock-events.js";
 import { createDevelopmentTransferDependencies } from "./modules/transfers/development-adapters.js";
 import {
   BullMqChallanJobQueue,
@@ -9,31 +15,78 @@ import {
 } from "./modules/transfers/challan.queue.js";
 import {
   ChallanService,
-  DevelopmentSiteDirectory,
-  InMemoryChallanArtifactStore,
+  DbChallanArtifactStore,
 } from "./modules/transfers/challan.service.js";
 import { ChallanPdfJobProcessor } from "./modules/transfers/challan.processor.js";
+import { attachSocketIoServer } from "./realtime/socket.js";
+
+class DelegatedStockEventPublisher implements IStockEventPublisher {
+  private delegate?: IStockEventPublisher;
+
+  setDelegate(delegate: IStockEventPublisher) {
+    this.delegate = delegate;
+  }
+
+  async publishStockChanged(event: StockChangedEvent): Promise<void> {
+    if (this.delegate) {
+      await this.delegate.publishStockChanged(event);
+    }
+  }
+}
 
 const prisma = new PrismaClient();
-const transferDependencies = env.STAGING_DEMO === "true"
-  ? await createStagingDemo(prisma)
-  : createDevelopmentTransferDependencies(prisma);
-const artifacts = new InMemoryChallanArtifactStore();
+const stockEventPublisher = new DelegatedStockEventPublisher();
+
+const transferDependencies =
+  env.STAGING_DEMO === "true"
+    ? await createStagingDemo(prisma)
+    : (() => {
+        const dev = createDevelopmentTransferDependencies(prisma);
+        return {
+          prisma,
+          authContext: new JwtAuthContext(prisma, dev.authContext),
+          catalog: new PrismaCatalogService(prisma, dev.catalog),
+          stockEventPublisher,
+        };
+      })();
+
+const artifacts = new DbChallanArtifactStore(prisma);
 const challanService = new ChallanService(
   transferDependencies,
-  new DevelopmentSiteDirectory(),
+  new PrismaSiteDirectory(prisma),
 );
 const redisUrl = env.REDIS_URL?.trim();
 const challanJobs = redisUrl ? new BullMqChallanJobQueue(redisUrl) : undefined;
 const challanWorker = redisUrl
   ? new BullMqChallanWorker(redisUrl, new ChallanPdfJobProcessor(challanService, artifacts))
   : undefined;
+const importQueue = redisUrl ? new BullMqImportJobQueue(redisUrl) : undefined;
+const importWorker = redisUrl
+  ? new BullMqImportWorker(redisUrl, prisma, stockEventPublisher)
+  : undefined;
+
 const app = createApp({
   ...transferDependencies,
-  challans: challanJobs && { jobs: challanJobs, artifacts },
+  challans: challanJobs ? { jobs: challanJobs, artifacts } : undefined,
+  importQueue,
 });
 
-const server = app.listen(env.PORT, "0.0.0.0", () => {
+const httpServer = createServer(app);
+const { io, publisher } = attachSocketIoServer(
+  httpServer,
+  transferDependencies.authContext,
+  getAllowedOrigins(),
+);
+stockEventPublisher.setDelegate(publisher);
+
+const holdExpiryTimer = setInterval(() => {
+  void expireDueHolds(prisma).catch((error: unknown) => {
+    console.error("Failed to expire customer holds:", error);
+  });
+}, 60_000);
+holdExpiryTimer.unref();
+
+httpServer.listen(env.PORT, "0.0.0.0", () => {
   console.log(`StockRoom API listening on port ${env.PORT}`);
 });
 
@@ -41,10 +94,18 @@ let shuttingDown = false;
 const shutdown = async () => {
   if (shuttingDown) return;
   shuttingDown = true;
+  clearInterval(holdExpiryTimer);
   await new Promise<void>((resolve, reject) => {
-    server.close((error) => (error ? reject(error) : resolve()));
+    io.close(() => {
+      httpServer.close((error) => (error ? reject(error) : resolve()));
+    });
   });
-  await Promise.all([challanJobs?.close(), challanWorker?.close()]);
+  await Promise.all([
+    challanJobs?.close(),
+    challanWorker?.close(),
+    importQueue?.close(),
+    importWorker?.close(),
+  ]);
   await prisma.$disconnect();
 };
 

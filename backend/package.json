@@ -12,9 +12,11 @@
     "start": "node dist/server.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
-    "prisma:generate": "prisma generate --schema prisma/schema.prisma",
-    "prisma:migrate": "prisma migrate dev --schema prisma/schema.prisma",
-    "prisma:deploy": "prisma migrate deploy --schema prisma/schema.prisma"
+    "prisma:generate": "tsx src/scripts/run-prisma.ts generate --schema prisma/schema.prisma",
+    "prisma:migrate": "tsx src/scripts/run-prisma.ts migrate dev --schema prisma/schema.prisma",
+    "prisma:deploy": "tsx src/scripts/run-prisma.ts migrate deploy --schema prisma/schema.prisma",
+    "seed": "tsx src/scripts/seed-kashvi.ts",
+    "user:create": "tsx src/scripts/create-user.ts"
   },
   "dependencies": {
     "@prisma/client": "^6.19.0",
@@ -25,6 +27,8 @@
     "express": "^4.21.2",
     "ioredis": "^6.1.1",
     "pdfkit": "^0.21.0",
+    "socket.io": "^4.8.4",
+    "xlsx": "^0.18.5",
     "zod": "^4.6.7"
   },
   "devDependencies": {
