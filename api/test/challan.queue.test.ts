@@ -6,7 +6,7 @@ import { env } from "../src/config/env.js";
 import {
   BullMqChallanJobQueue,
   BullMqChallanWorker,
-} from "../src/modules/transfers/challan.queue.js";
+} from "../src/workers/challan.worker.js";
 import type { ChallanJobData } from "../src/modules/transfers/challan.contracts.js";
 
 dotenv.config({ path: resolve(process.cwd(), "..", ".env") });

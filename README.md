@@ -1,4 +1,5 @@
 <p align="center">
+  <img src="web/public/stockroom-logo.png" alt="StockRoom — Inventory Core for Kashvi Apparel Retail" width="380" />
   <img src="frontend/public/stockroom-logo.png" alt="StockRoom — Inventory Core for Kashvi Apparel Retail" width="380" />
 </p>
 
@@ -6,6 +7,7 @@
 
 **Multi-company retail & godown inventory control for Kashvi Apparel Retail (Indore)**
 
+StockRoom tracks apparel inventory across **seven sites** — five Indore stores (`S1`–`S5`), one outlet (`OUT`, Dewas Naka), and one central godown (`GDN`, Palda) — down to the piece by **style, colour, size, and site**, backed by an **append-only stock movement ledger**, role- and site-scoped authorization, BullMQ background workers, and real-time Socket.IO updates.
 StockRoom tracks apparel inventory across **seven sites** — five Indore stores (`S1`–`S5`), one outlet (`OUT`, Dewas Naka), and one central godown (`GDN`, Palda) — down to the piece by **style, colour, size, and site**, backed by an **append-only stock movement ledger**, role- and site-scoped authorization, background job processing, and real-time updates.
 
 ---
@@ -25,6 +27,20 @@ StockRoom tracks apparel inventory across **seven sites** — five Indore stores
 | **Season Ageing (>90 Days)** | `/api/v1/ageing` tracks time since first receipt of `style+colour` anywhere in the company (excluding `OUTLET` sites), renders printable PDFs (`/api/v1/ageing/pdf`), and dispatches markdown transfers (`/api/v1/ageing/move-to-outlet`). |
 | **Data Loader (BullMQ + `xlsx`)** | `/api/v1/imports` parses `.xlsx`/CSV/JSON stock dumps, normalizes style codes, colours, sizes (`Free`, `XXL`, preserves numeric `38–44`), MRPs, and `dd-mm-yy` dates, skips blank-colour or negative-stock rows, guarantees file-hash + movement idempotency, and stores row-by-row reports. |
 | **Live Sync (Socket.IO)** | Authenticated JWT handshakes join company rooms (`company:<id>`) and emit post-commit `stock:changed` events so UI inventory views refresh automatically without page reload. |
+| **Web App (`web/` — React 18 + Vite)** | Views for Inventory (style pills, site grid, Stock Card / Sale / Adjustment modal), Receiving, Transfers & Store Requests, Counts, Holds & Tailor, Ageing >90d, Data Import, and Admin. |
+
+---
+
+## Folder Structure
+
+```text
+web/                           React 18 + TypeScript app (Vite)
+  public/                      StockRoom logo lockup & browser favicon
+  src/
+    api/                       Typed REST & Socket.IO clients
+    components/                Receiving, Counts, Holds & Tailor, Ageing, Import, Admin & Stock Card UI
+api/                           Node.js 22 + Express + TypeScript API
+  src/
 | **Web App (React 18 + Vite)** | Views for Inventory (style pills, site grid, Stock Card / Sale / Adjustment modal), Receiving, Transfers & Store Requests, Counts, Holds & Tailor, Ageing >90d, Data Import, and Admin. |
 
 ---
@@ -46,6 +62,23 @@ backend/
       catalogue/               Styles, variants, search, set definitions & breaking
       ledger/                  Immutable StockMovement ledger, stock grid, daily sales & adjustments
       receiving/               Purchase orders & partial/set goods receipts
+      transfers/               Dispatch, receive, shortfall closure, stock requests & challan PDFs
+      counts/                  Blind rack counts & manager/admin variance approvals
+      holds/                   3-day customer holds, extensions, auto-expiry & tailor allocations
+      ageing/                  >90-day ageing report, printable PDF & Move-to-Outlet transfers
+      imports/                 xlsx/CSV normalizer & idempotent import processing
+    workers/                   BullMQ background jobs (challan.worker, challan.processor, imports.worker)
+    realtime/socket.ts         Company-isolated Socket.IO publisher
+    scripts/                   CLI helpers (run-prisma, seed-kashvi, create-user)
+  prisma/
+    schema.prisma              Multi-tenant PostgreSQL schema
+    migrations/                Constraints, triggers & Release 1.0 migrations
+  test/                        Vitest unit & live PostgreSQL/Redis integration suites
+docker-compose.yml             Local PostgreSQL 16 and Redis 7 services
+.github/workflows/ci.yml       Prisma setup, typecheck, tests, and build
+render.yaml                    Render staging/production blueprint
+docs/                          Staff guide, architecture & acceptance checklist
+README.md                      How to run it
       transfers/               Dispatch, receive, shortfall closure, stock requests & durable challan PDFs
       counts/                  Blind rack counts & manager/admin variance approvals
       holds/                   3-day customer holds, extensions, auto-expiry & tailor allocations
@@ -93,6 +126,7 @@ npm ci
 if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 notepad .env
 ```
+Ensure `DATABASE_URL` in `.env` matches `docker-compose.yml` (default port `5433` or `5432` per `POSTGRES_PORT`) and set `REDIS_URL=redis://localhost:6379`.
 Ensure `DATABASE_URL` in `.env` matches `compose.yaml` (default port `5433` or `5432` per `POSTGRES_PORT`) and set `REDIS_URL=redis://localhost:6379`.
 
 ### 2. Start PostgreSQL + Redis, Apply Migrations & Seed Kashvi Data
@@ -100,6 +134,9 @@ Make sure Docker Desktop is running, then run:
 
 ```powershell
 docker compose up -d postgres redis
+npm run prisma:generate --workspace api
+npm run prisma:deploy --workspace api
+npm run seed --workspace api
 npm run prisma:generate --workspace backend
 npm run prisma:deploy --workspace backend
 npm run seed --workspace backend
@@ -109,6 +146,7 @@ npm run seed --workspace backend
 Create or update any staff login in `KASHVI` cleanly (wrap your chosen password in single quotes):
 
 ```powershell
+npm run user:create --workspace api -- <username> '<your-password>' administrator "Full Name"
 npm run user:create --workspace backend -- <username> '<your-password>' administrator "Full Name"
 ```
 
@@ -120,6 +158,15 @@ Seeded default `KASHVI` usernames created by `seed-kashvi.ts` (use `SEED_DEFAULT
 - `staff_s1` (`store_staff`, MG Road `S1`)
 - `viewer` (`viewer`)
 
+### 4. Start API & Web App
+Run in two separate terminals from `StockRoom6`:
+
+```powershell
+# Terminal 1 — API + Socket.IO + BullMQ workers
+npm run dev:api
+
+# Terminal 2 — React 18 Vite dev server
+npm run dev:web
 ### 4. Start API & Frontend Servers
 Run in two separate terminals from `StockRoom6`:
 
@@ -146,6 +193,7 @@ npm test
 npm run build
 ```
 
+All 14 `api/test/` Vitest suites (`44` tests) and both workspace builds (`tsc` + `vite build`) run via CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)).
 All 14 backend Vitest suites (`44` tests — unit tests + concurrent ledger, transfers, auth/RBAC, receiving, blind counts, holds, ageing, idempotent imports, and Socket.IO tenant room isolation) and both workspace builds (`tsc` + `vite build`) run cleanly via CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)).
 
 ---

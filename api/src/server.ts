@@ -6,18 +6,18 @@ import { createStagingDemo } from "./config/staging-demo.js";
 import { JwtAuthContext } from "./modules/auth/auth.service.js";
 import { PrismaCatalogService, PrismaSiteDirectory } from "./modules/catalogue/catalogue.service.js";
 import { expireDueHolds } from "./modules/holds/holds.service.js";
-import { BullMqImportJobQueue, BullMqImportWorker } from "./modules/imports/imports.queue.js";
+import { BullMqImportJobQueue, BullMqImportWorker } from "./workers/imports.worker.js";
 import type { IStockEventPublisher, StockChangedEvent } from "./modules/ledger/stock-events.js";
 import { createDevelopmentTransferDependencies } from "./modules/transfers/development-adapters.js";
 import {
   BullMqChallanJobQueue,
   BullMqChallanWorker,
-} from "./modules/transfers/challan.queue.js";
+} from "./workers/challan.worker.js";
 import {
   ChallanService,
   DbChallanArtifactStore,
 } from "./modules/transfers/challan.service.js";
-import { ChallanPdfJobProcessor } from "./modules/transfers/challan.processor.js";
+import { ChallanPdfJobProcessor } from "./workers/challan.processor.js";
 import { attachSocketIoServer } from "./realtime/socket.js";
 
 class DelegatedStockEventPublisher implements IStockEventPublisher {

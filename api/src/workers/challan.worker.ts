@@ -5,7 +5,7 @@ import type {
   ChallanJobData,
   ChallanJobStatus,
   IChallanJobQueue,
-} from "./challan.contracts.js";
+} from "../modules/transfers/challan.contracts.js";
 
 export const transferChallanQueueName = "stockroom-transfer-challans";
 

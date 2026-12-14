@@ -47,10 +47,10 @@ jobs:
         run: npm ci
 
       - name: Generate Prisma Client
-        run: npx prisma generate --schema backend/prisma/schema.prisma
+        run: npx prisma generate --schema api/prisma/schema.prisma
 
       - name: Apply database migrations
-        run: npx prisma migrate deploy --schema backend/prisma/schema.prisma
+        run: npx prisma migrate deploy --schema api/prisma/schema.prisma
 
       - name: Typecheck
         run: npm run typecheck

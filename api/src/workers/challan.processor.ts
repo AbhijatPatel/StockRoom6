@@ -2,8 +2,8 @@ import type {
   ChallanJobData,
   IChallanArtifactStore,
   IChallanPdfGenerator,
-} from "./challan.contracts.js";
-import type { IChallanJobProcessor } from "./challan.queue.js";
+} from "../modules/transfers/challan.contracts.js";
+import type { IChallanJobProcessor } from "./challan.worker.js";
 
 export class ChallanPdfJobProcessor implements IChallanJobProcessor {
   constructor(
