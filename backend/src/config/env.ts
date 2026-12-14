@@ -25,7 +25,16 @@ const envSchema = z.object({
   ),
   DEV_AUTH_ROLE: z.preprocess(
     (value) => (value === "" ? undefined : value),
-    z.enum(["administrator", "godown_in_charge", "store_manager", "store_staff", "viewer"]).optional(),
+    z
+      .enum([
+        "administrator",
+        "godown_in_charge",
+        "merchandiser",
+        "store_manager",
+        "store_staff",
+        "viewer",
+      ])
+      .optional(),
   ),
   DEV_AUTH_SITE_IDS: z.preprocess(
     (value) => (value === "" ? undefined : value),

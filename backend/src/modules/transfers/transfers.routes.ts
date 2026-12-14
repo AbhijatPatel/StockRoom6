@@ -41,6 +41,10 @@ const receiveSchema = z.object({
   shortfallManagerNote: z.string().trim().max(500).optional(),
 });
 
+const listQuerySchema = z.object({
+  status: z.enum(["DISPATCHED", "RECEIVED", "CLOSED"]).optional(),
+});
+
 function asyncRoute(
   handler: (request: Request, response: Response) => Promise<void>,
 ) {
@@ -53,13 +57,38 @@ export function createTransferRouter(dependencies: TransferDependencies): Router
   const router = Router();
   const transfers = new TransferService(dependencies);
 
+  const requireActor = async (request: Request) => {
+    const actor = await dependencies.authContext.resolve(request);
+    if (!actor) {
+      throw new AppError(401, "AUTHENTICATION_REQUIRED", "Authentication is required.");
+    }
+    return actor;
+  };
+
+  router.get(
+    "/",
+    asyncRoute(async (request, response) => {
+      const actor = await requireActor(request);
+      const { status } = listQuerySchema.parse(request.query);
+      const rows = await transfers.list(actor, { status });
+      response.status(200).json({ transfers: rows });
+    }),
+  );
+
+  router.get(
+    "/:id",
+    asyncRoute(async (request, response) => {
+      const actor = await requireActor(request);
+      const transferId = uuid.parse(request.params.id);
+      const transfer = await transfers.getById(actor, transferId);
+      response.status(200).json(transfer);
+    }),
+  );
+
   router.post(
     "/",
     asyncRoute(async (request, response) => {
-      const actor = await dependencies.authContext.resolve(request);
-      if (!actor) {
-        throw new AppError(401, "AUTHENTICATION_REQUIRED", "Authentication is required.");
-      }
+      const actor = await requireActor(request);
       const body = dispatchSchema.parse(request.body);
       const transfer = await transfers.dispatch(actor, body);
       response.status(201).json(transfer);
@@ -69,10 +98,7 @@ export function createTransferRouter(dependencies: TransferDependencies): Router
   router.post(
     "/:id/receive",
     asyncRoute(async (request, response) => {
-      const actor = await dependencies.authContext.resolve(request);
-      if (!actor) {
-        throw new AppError(401, "AUTHENTICATION_REQUIRED", "Authentication is required.");
-      }
+      const actor = await requireActor(request);
       const transferId = uuid.parse(request.params.id);
       const body = receiveSchema.parse(request.body);
       const transfer = await transfers.receive(actor, transferId, body);
@@ -83,10 +109,7 @@ export function createTransferRouter(dependencies: TransferDependencies): Router
   router.post(
     "/:id/close",
     asyncRoute(async (request, response) => {
-      const actor = await dependencies.authContext.resolve(request);
-      if (!actor) {
-        throw new AppError(401, "AUTHENTICATION_REQUIRED", "Authentication is required.");
-      }
+      const actor = await requireActor(request);
       const transferId = uuid.parse(request.params.id);
       const transfer = await transfers.close(actor, transferId);
       response.status(200).json(transfer);

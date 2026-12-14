@@ -1,8 +1,11 @@
+import { apiJson, authHeaders } from "./client";
 import { apiUrl } from "./url";
 
 export interface StockRow {
   skuId: string;
   siteId: string;
+  siteCode?: string;
+  siteName?: string;
   styleCode?: string;
   colourCode: string;
   sizeCode: string;
@@ -11,6 +14,16 @@ export interface StockRow {
   on_hold: number;
   at_tailor: number;
   available: number;
+}
+
+export interface StockCardMovement {
+  movementId: string;
+  type: string;
+  reason: string;
+  quantityDelta: number;
+  occurredAt: string;
+  userId?: string;
+  runningBalance: number;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -47,7 +60,7 @@ export async function fetchStockByProduct(
   const query = new URLSearchParams({ productId });
   const response = await fetch(apiUrl(`/api/v1/stock?${query}`), {
     credentials: "same-origin",
-    headers: { Accept: "application/json" },
+    headers: authHeaders({ Accept: "application/json" }),
     signal,
   });
   const payload: unknown = await response.json();
@@ -62,4 +75,42 @@ export async function fetchStockByProduct(
   }
 
   return payload.rows;
+}
+
+export async function fetchStockCard(
+  skuId: string,
+  siteId: string,
+): Promise<{ skuId: string; siteId: string; movements: StockCardMovement[] }> {
+  const qs = new URLSearchParams({ siteId });
+  return apiJson(
+    `/api/v1/stock/${encodeURIComponent(skuId)}/card?${qs}`,
+    { method: "GET" },
+    "Failed to load stock card",
+  );
+}
+
+export async function submitStockAdjustment(input: {
+  siteId: string;
+  skuId: string;
+  quantityDelta: number;
+  reason: string;
+  note?: string;
+}) {
+  return apiJson(
+    "/api/v1/stock/adjustments",
+    { method: "POST", body: JSON.stringify(input) },
+    "Stock adjustment failed",
+  );
+}
+
+export async function submitDailySale(input: {
+  siteId: string;
+  lines: Array<{ skuId: string; quantity: number }>;
+  note?: string;
+}) {
+  return apiJson(
+    "/api/v1/stock/daily-sale",
+    { method: "POST", body: JSON.stringify(input) },
+    "Daily sale entry failed",
+  );
 }

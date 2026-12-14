@@ -405,4 +405,69 @@ describe("transfer API", () => {
     expect(response.status).toBe(403);
     expect(response.body.error.code).toBe("TRANSFER_ROLE_REQUIRED");
   });
+
+  it("lists and loads transfers scoped by tenant and assigned sites", async () => {
+    const companyId = randomUUID();
+    const otherCompanyId = randomUUID();
+    const siteA = randomUUID();
+    const siteB = randomUUID();
+    const siteC = randomUUID();
+    const skuId = randomUUID();
+
+    const visibleTransfer = await prisma.transfer.create({
+      data: {
+        companyId,
+        fromSiteId: siteA,
+        toSiteId: siteB,
+        createdByUserId: randomUUID(),
+        status: "DISPATCHED",
+        lines: { create: { skuId, quantityDispatched: 4 } },
+      },
+    });
+    const hiddenTransfer = await prisma.transfer.create({
+      data: {
+        companyId,
+        fromSiteId: siteB,
+        toSiteId: siteC,
+        createdByUserId: randomUUID(),
+        status: "RECEIVED",
+        lines: { create: { skuId, quantityDispatched: 2, quantityReceived: 2 } },
+      },
+    });
+    const foreignTransfer = await prisma.transfer.create({
+      data: {
+        companyId: otherCompanyId,
+        fromSiteId: siteA,
+        toSiteId: siteB,
+        createdByUserId: randomUUID(),
+        status: "DISPATCHED",
+        lines: { create: { skuId, quantityDispatched: 1 } },
+      },
+    });
+
+    const app = createApp({
+      prisma,
+      authContext: { resolve: async () => actor(companyId, [siteA], "viewer") },
+      catalog: catalogFor([]),
+    });
+
+    const listed = await request(app).get("/api/v1/transfers");
+    expect(listed.status).toBe(200);
+    expect(listed.body.transfers.map((t: { id: string }) => t.id)).toEqual([visibleTransfer.id]);
+
+    const filteredEmpty = await request(app).get("/api/v1/transfers?status=RECEIVED");
+    expect(filteredEmpty.status).toBe(200);
+    expect(filteredEmpty.body.transfers).toEqual([]);
+
+    const fetched = await request(app).get(`/api/v1/transfers/${visibleTransfer.id}`);
+    expect(fetched.status).toBe(200);
+    expect(fetched.body.id).toBe(visibleTransfer.id);
+    expect(fetched.body.lines).toHaveLength(1);
+
+    const deniedSite = await request(app).get(`/api/v1/transfers/${hiddenTransfer.id}`);
+    expect(deniedSite.status).toBe(403);
+
+    const hiddenTenant = await request(app).get(`/api/v1/transfers/${foreignTransfer.id}`);
+    expect(hiddenTenant.status).toBe(404);
+  });
 });

@@ -5,6 +5,7 @@ import type { IStockEventPublisher } from "../ledger/stock-events.js";
 export type AppRole =
   | "administrator"
   | "godown_in_charge"
+  | "merchandiser"
   | "store_manager"
   | "store_staff"
   | "viewer";
