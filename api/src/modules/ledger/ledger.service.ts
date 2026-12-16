@@ -143,19 +143,32 @@ export class LedgerService {
       throw new InsufficientStockError();
     }
 
-    return tx.stockMovement.create({
-      data: {
-        companyId: input.companyId,
-        skuId: input.skuId,
-        siteId: input.siteId,
-        quantityDelta: input.quantityDelta,
-        type: input.type,
-        reason: input.reason,
-        userId: input.userId,
-        reversesId: input.reversesId,
-        transferLineId: input.transferLineId,
-      },
-    });
+    try {
+      return await tx.stockMovement.create({
+        data: {
+          companyId: input.companyId,
+          skuId: input.skuId,
+          siteId: input.siteId,
+          quantityDelta: input.quantityDelta,
+          type: input.type,
+          reason: input.reason,
+          userId: input.userId,
+          reversesId: input.reversesId,
+          transferLineId: input.transferLineId,
+        },
+      });
+    } catch (error) {
+      if (
+        input.reversesId &&
+        typeof error === "object" &&
+        error !== null &&
+        "code" in error &&
+        (error as { code?: unknown }).code === "P2002"
+      ) {
+        throw new StockMovementAlreadyReversedError();
+      }
+      throw error;
+    }
   }
 
   async openingMovement(

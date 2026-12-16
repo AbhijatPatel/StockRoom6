@@ -280,6 +280,33 @@ describe("ledger service", () => {
       ledger.reverseMovement(original.id, { companyId: key.companyId, userId }, "duplicate"),
     ).rejects.toBeInstanceOf(StockMovementAlreadyReversedError);
 
+    await expect(
+      prisma.$executeRaw`
+        INSERT INTO "stock_movements" (
+          "id",
+          "company_id",
+          "sku_id",
+          "site_id",
+          "quantity_delta",
+          "type",
+          "reason",
+          "user_id",
+          "reverses_id"
+        )
+        VALUES (
+          ${randomUUID()}::uuid,
+          ${key.companyId}::uuid,
+          ${key.skuId}::uuid,
+          ${key.siteId}::uuid,
+          -8,
+          'REVERSAL',
+          'direct duplicate reversal',
+          ${userId}::uuid,
+          ${original.id}::uuid
+        )
+      `,
+    ).rejects.toThrow(/23505|already exists/i);
+
     const balance = await prisma.stockBalance.findUniqueOrThrow({
       where: {
         companyId_skuId_siteId: key,
