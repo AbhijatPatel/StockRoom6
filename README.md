@@ -135,6 +135,17 @@ npm run dev:web
 
 ---
 
+## Live Deployment (Render)
+
+- **Web App:** [https://stockroom6-web.onrender.com](https://stockroom6-web.onrender.com)
+- **API Health Check:** [https://stockroom6-api.onrender.com/api/v1/health](https://stockroom6-api.onrender.com/api/v1/health) *(Free-tier instances may take ~20–30 seconds on initial cold start)*
+- **Reviewer Test Accounts (`seed-kashvi.ts`):**
+  - Company Code: `KASHVI`
+  - Default Seeded Password: `Kashvi@2026` *(override in environment via `SEED_DEFAULT_PASSWORD`)*
+  - Admin: `admin` (`administrator`) | Store Manager (`S1`): `mgr_s1` | Floor Staff (`S1`): `staff_s1` | Viewer: `viewer`
+
+---
+
 ## Verification, Typecheck & Build
 
 With PostgreSQL and Redis running locally (matching `.env`):
