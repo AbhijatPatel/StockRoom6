@@ -18,6 +18,9 @@ export class BullMqImportJobQueue implements IImportJobQueue {
     this.queue = new Queue<StockImportJobData>(STOCK_IMPORT_QUEUE_NAME, {
       connection: { url: redisUrl },
     });
+    this.queue.on("error", (error) => {
+      console.error("Stock import queue error:", error);
+    });
   }
 
   async enqueue(job: StockImportJobData): Promise<void> {
@@ -54,6 +57,9 @@ export class BullMqImportWorker {
         concurrency: 2,
       },
     );
+    this.worker.on("error", (error) => {
+      console.error("Stock import worker error:", error);
+    });
   }
 
   async close(): Promise<void> {

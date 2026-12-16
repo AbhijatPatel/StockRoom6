@@ -209,7 +209,7 @@ export async function listSites(): Promise<SiteRecord[]> {
 }
 
 export async function createSite(input: { name: string; code?: string; type: "GODOWN" | "STORE" | "OUTLET" }) {
-  return apiJson<{ site: SiteRecord }>(
+  return apiJson<SiteRecord>(
     "/api/v1/sites",
     { method: "POST", body: JSON.stringify(input) },
     "Failed to create site",
@@ -217,7 +217,7 @@ export async function createSite(input: { name: string; code?: string; type: "GO
 }
 
 export async function toggleSiteStatus(siteId: string, isActive: boolean) {
-  return apiJson<{ site: SiteRecord }>(
+  return apiJson<SiteRecord>(
     `/api/v1/sites/${encodeURIComponent(siteId)}/status`,
     { method: "PATCH", body: JSON.stringify({ isActive }) },
     "Failed to update site status",
@@ -225,7 +225,7 @@ export async function toggleSiteStatus(siteId: string, isActive: boolean) {
 }
 
 export async function createLocation(siteId: string, input: { name: string; type?: string }) {
-  return apiJson<{ location: { id: string; name: string; type: string } }>(
+  return apiJson<{ id: string; name: string; type: string }>(
     `/api/v1/sites/${encodeURIComponent(siteId)}/locations`,
     { method: "POST", body: JSON.stringify(input) },
     "Failed to create rack/location",

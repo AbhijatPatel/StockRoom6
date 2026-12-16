@@ -16,6 +16,8 @@ services:
         value: production
       - key: STAGING_DEMO
         value: "true"
+      - key: JWT_SECRET
+        generateValue: true
       - key: FRONTEND_URL
         fromService:
           type: web
