@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   closeTransfer,
+  dispatchDraftTransfer,
   enqueueChallan,
   fetchChallanPdf,
   getChallanJobStatus,
@@ -71,6 +72,7 @@ export default function TransferReceivePanel({
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
   const [receiving, setReceiving] = useState(false);
   const [closing, setClosing] = useState(false);
+  const [dispatchingDraft, setDispatchingDraft] = useState(false);
 
   const [challanState, setChallanState] = useState<string | null>(null);
   const [challanBusy, setChallanBusy] = useState(false);
@@ -308,6 +310,25 @@ export default function TransferReceivePanel({
     }
   }
 
+  async function handleDispatchDraft() {
+    if (!selected) return;
+    setActionError(null);
+    setActionSuccess(null);
+    setDispatchingDraft(true);
+    try {
+      const updated = await dispatchDraftTransfer(selected.id);
+      selectTransfer(updated);
+      mergeIntoList(updated);
+      setActionSuccess("Draft transfer dispatched. Stock is now in transit.");
+    } catch (reason: unknown) {
+      setActionError(
+        reason instanceof Error ? reason.message : "Could not dispatch draft transfer.",
+      );
+    } finally {
+      setDispatchingDraft(false);
+    }
+  }
+
   async function handleGenerateChallan() {
     if (!selected) return;
     challanPollAbort.current?.abort();
@@ -448,7 +469,7 @@ export default function TransferReceivePanel({
         )}
 
         <div className="transfer-filter-row" role="group" aria-label="Filter transfers by status">
-          {(["ALL", "DISPATCHED", "RECEIVED", "CLOSED"] as const).map((status) => (
+          {(["ALL", "DRAFT", "DISPATCHED", "RECEIVED", "CLOSED"] as const).map((status) => (
             <button
               key={status}
               type="button"
@@ -746,7 +767,39 @@ export default function TransferReceivePanel({
             </form>
           )}
 
-          {selected.status !== "DISPATCHED" && (
+          {selected.status === "DRAFT" && (
+            <section className="received-summary">
+              <div className="receive-summary-bar">
+                <span>Draft quantities: {dispatchedTotal} pcs</span>
+                <span>Not yet dispatched (in transit: 0 pcs)</span>
+              </div>
+              {actionError && (
+                <p className="transfer-error" role="alert">
+                  {actionError}
+                </p>
+              )}
+              {actionSuccess && (
+                <p className="transfer-success" role="status">
+                  {actionSuccess}
+                </p>
+              )}
+              <div className="transfer-submit-row">
+                <p>
+                  Draft transfers cannot be received until dispatched. Dispatching posts TRANSFER_OUT movements and puts pieces in transit.
+                </p>
+                <button
+                  className="dispatch-button"
+                  type="button"
+                  disabled={dispatchingDraft}
+                  onClick={() => void handleDispatchDraft()}
+                >
+                  {dispatchingDraft ? "Dispatching..." : "Dispatch draft transfer"}
+                </button>
+              </div>
+            </section>
+          )}
+
+          {(selected.status === "RECEIVED" || selected.status === "CLOSED") && (
             <section className="received-summary">
               <div className="receive-summary-bar">
                 <span>Dispatched: {dispatchedTotal} pcs</span>

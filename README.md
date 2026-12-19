@@ -156,7 +156,7 @@ npm test
 npm run build
 ```
 
-All 16 `api/test/` Vitest suites (`46` tests — unit tests + concurrent ledger, transfers, auth/RBAC, multi-company schema uniqueness, receiving, blind counts, holds, ageing, BullMQ data loader idempotency, and Socket.IO tenant room isolation) and both workspace builds (`tsc` + `vite build`) run via CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)).
+All 16 `api/test/` Vitest suites (`48` tests — unit tests + concurrent ledger, draft/dispatched/received transfers, auth/RBAC, multi-company schema uniqueness, receiving, blind counts, holds, ageing, BullMQ data loader idempotency, and Socket.IO tenant room isolation) and both workspace builds (`tsc` + `vite build`) run via CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)).
 
 ---
 

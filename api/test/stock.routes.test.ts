@@ -21,12 +21,17 @@ afterAll(async () => {
   await prisma.$disconnect();
 });
 
-function stockApp(companyId: string, skus: CatalogSku[]) {
+function stockApp(
+  companyId: string,
+  skus: CatalogSku[],
+  role: AuthContext["role"] = "viewer",
+  siteIds: string[] = [],
+) {
   const actor: AuthContext = {
     companyId,
     userId: randomUUID(),
-    role: "viewer",
-    siteIds: [],
+    role,
+    siteIds,
   };
   const catalog = {
     findSku: vi.fn(async (tenantId: string, skuId: string) =>
@@ -288,5 +293,49 @@ describe("stock routes", () => {
     expect(response.body.movements.map((movement: { runningBalance: number }) =>
       movement.runningBalance,
     )).toEqual([8, 6]);
+  });
+
+  it("rejects daily sale that would consume held or tailor stock (409)", async () => {
+    const companyId = randomUUID();
+    const siteId = randomUUID();
+    const styleId = randomUUID();
+    const skuId = randomUUID();
+    const sku: CatalogSku = {
+      id: skuId,
+      companyId,
+      styleId,
+      colourCode: "MAROON",
+      sizeCode: "M",
+    };
+
+    await prisma.$transaction((tx) =>
+      ledger.openingMovement(tx, {
+        companyId,
+        skuId,
+        siteId,
+        quantityDelta: 10,
+        reason: "opening stock",
+        userId: randomUUID(),
+      }),
+    );
+    await prisma.stockBalance.update({
+      where: { companyId_skuId_siteId: { companyId, skuId, siteId } },
+      data: { onHold: 3, atTailor: 2 },
+    });
+
+    const app = stockApp(companyId, [sku], "store_staff", [siteId]);
+
+    // 10 on hand - 3 on hold - 2 at tailor = 5 available; selling 6 must fail with 409
+    const rejected = await request(app)
+      .post("/api/v1/stock/daily-sale")
+      .send({ siteId, lines: [{ skuId, quantity: 6 }] })
+      .expect(409);
+    expect(rejected.body.error.code).toBe("STOCK_HELD_OR_AT_TAILOR");
+
+    // Selling the 5 available pieces succeeds
+    await request(app)
+      .post("/api/v1/stock/daily-sale")
+      .send({ siteId, lines: [{ skuId, quantity: 5 }] })
+      .expect(201);
   });
 });

@@ -5,6 +5,7 @@ import { PrismaClient } from "@prisma/client";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app.js";
+import { LedgerService } from "../src/modules/ledger/ledger.service.js";
 import type {
   AuthContext,
   CatalogSku,
@@ -14,6 +15,7 @@ import type {
 dotenv.config({ path: resolve(process.cwd(), "..", ".env") });
 
 const prisma = new PrismaClient();
+const ledger = new LedgerService(prisma);
 
 function actor(
   companyId: string,
@@ -469,5 +471,108 @@ describe("transfer API", () => {
 
     const hiddenTenant = await request(app).get(`/api/v1/transfers/${foreignTransfer.id}`);
     expect(hiddenTenant.status).toBe(404);
+  });
+
+  it("supports draft -> dispatched -> received workflow, rejects receiving undispatched drafts, and drops in_transit on receive", async () => {
+    const companyId = randomUUID();
+    const fromSiteId = randomUUID();
+    const toSiteId = randomUUID();
+    const styleId = randomUUID();
+    const skuId = randomUUID();
+    const sku = { id: skuId, companyId, styleId, colourCode: "NAVY", sizeCode: "L" };
+
+    await prisma.$transaction((tx) =>
+      ledger.openingMovement(tx, {
+        companyId,
+        skuId,
+        siteId: fromSiteId,
+        quantityDelta: 10,
+        reason: "opening stock",
+        userId: randomUUID(),
+      }),
+    );
+    const app = createApp({
+      prisma,
+      authContext: { resolve: async () => actor(companyId, [fromSiteId, toSiteId]) },
+      catalog: catalogFor([sku]),
+    });
+
+    // 1. Create transfer as DRAFT (stock not deducted, in_transit still 0)
+    const draftRes = await request(app)
+      .post("/api/v1/transfers")
+      .send({
+        fromSiteId,
+        toSiteId,
+        draft: true,
+        lines: [{ skuId, quantity: 4 }],
+      })
+      .expect(201);
+    expect(draftRes.body.status).toBe("DRAFT");
+    const draftId = draftRes.body.id as string;
+    const draftLineId = draftRes.body.lines[0].id as string;
+
+    const stockWhileDraft = await request(app)
+      .get("/api/v1/stock")
+      .query({ productId: styleId })
+      .expect(200);
+    expect(stockWhileDraft.body.rows).toContainEqual(
+      expect.objectContaining({ siteId: fromSiteId, on_hand: 10, in_transit: 0 }),
+    );
+    expect(
+      stockWhileDraft.body.rows.find((row: { siteId: string }) => row.siteId === toSiteId),
+    ).toBeUndefined();
+
+    // 2. Trying to receive an undispatched draft must return an error
+    const illegalReceive = await request(app)
+      .post(`/api/v1/transfers/${draftId}/receive`)
+      .send({ lines: [{ transferLineId: draftLineId, quantityReceived: 4 }] })
+      .expect(409);
+    expect(illegalReceive.body.error.code).toBe("TRANSFER_NOT_DISPATCHED");
+
+    // 3. Dispatch draft -> moves to DISPATCHED and shows stock in transit
+    const dispatchedRes = await request(app)
+      .post(`/api/v1/transfers/${draftId}/dispatch`)
+      .send({})
+      .expect(200);
+    expect(dispatchedRes.body.status).toBe("DISPATCHED");
+
+    const stockInTransit = await request(app)
+      .get("/api/v1/stock")
+      .query({ productId: styleId })
+      .expect(200);
+    expect(stockInTransit.body.rows).toContainEqual(
+      expect.objectContaining({ siteId: fromSiteId, on_hand: 6, in_transit: 0 }),
+    );
+    expect(stockInTransit.body.rows).toContainEqual(
+      expect.objectContaining({ siteId: toSiteId, on_hand: 0, in_transit: 4 }),
+    );
+
+    // Duplicate dispatch of DISPATCHED transfer must fail
+    const duplicateDispatch = await request(app)
+      .post(`/api/v1/transfers/${draftId}/dispatch`)
+      .send({})
+      .expect(409);
+    expect(duplicateDispatch.body.error.code).toBe("ILLEGAL_TRANSFER_STEP");
+
+    // 4. Receive dispatched transfer -> drops in_transit to 0 and adds destination on_hand
+    const receivedRes = await request(app)
+      .post(`/api/v1/transfers/${draftId}/receive`)
+      .send({ lines: [{ transferLineId: draftLineId, quantityReceived: 4 }] })
+      .expect(200);
+    expect(receivedRes.body.status).toBe("RECEIVED");
+
+    const stockAfterReceive = await request(app)
+      .get("/api/v1/stock")
+      .query({ productId: styleId })
+      .expect(200);
+    expect(stockAfterReceive.body.rows).toContainEqual(
+      expect.objectContaining({ siteId: toSiteId, on_hand: 4, in_transit: 0 }),
+    );
+
+    // Re-dispatching RECEIVED transfer must fail
+    await request(app)
+      .post(`/api/v1/transfers/${draftId}/dispatch`)
+      .send({})
+      .expect(409);
   });
 });

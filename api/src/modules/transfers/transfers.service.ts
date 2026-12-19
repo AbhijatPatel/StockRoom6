@@ -24,6 +24,7 @@ export interface DispatchTransferInput {
   fromSiteId: string;
   toSiteId: string;
   vehicle?: string;
+  draft?: boolean;
   lines: DispatchLineInput[];
 }
 
@@ -82,7 +83,7 @@ function sizeRatioEntries(value: Prisma.JsonValue): Array<[string, number]> {
   return entries as Array<[string, number]>;
 }
 
-export type TransferStatus = "DISPATCHED" | "RECEIVED" | "CLOSED";
+export type TransferStatus = "DRAFT" | "DISPATCHED" | "RECEIVED" | "CLOSED";
 
 export class TransferService {
   private readonly ledger: LedgerService;
@@ -142,6 +143,53 @@ export class TransferService {
     return transfer;
   }
 
+  private async postDispatchMovements(
+    tx: Prisma.TransactionClient,
+    actor: AuthContext,
+    transferId: string,
+    fromSiteId: string,
+    lines: Array<{
+      transferLineId: string;
+      skuId: string;
+      quantity: number;
+      partOfSet: boolean;
+    }>,
+  ): Promise<StockMovement[]> {
+    const movements: StockMovement[] = [];
+    for (const line of lines) {
+      try {
+        const movement = await this.ledger.postMovement(tx, {
+          companyId: actor.companyId,
+          skuId: line.skuId,
+          siteId: fromSiteId,
+          quantityDelta: -line.quantity,
+          type: "TRANSFER_OUT",
+          reason: `Transfer ${transferId} dispatched`,
+          userId: actor.userId,
+          transferLineId: line.transferLineId,
+        });
+        movements.push(movement);
+      } catch (error) {
+        if (error instanceof ReservedStockError) {
+          throw new AppError(
+            409,
+            "STOCK_HELD_OR_AT_TAILOR",
+            "Some stock is held for a customer or at the tailor.",
+          );
+        }
+        if (error instanceof InsufficientStockError && line.partOfSet) {
+          throw new AppError(
+            409,
+            "INCOMPLETE_SET",
+            "There is not enough available stock to dispatch every size in the set.",
+          );
+        }
+        throw error;
+      }
+    }
+    return movements;
+  }
+
   async dispatch(actor: AuthContext, input: DispatchTransferInput): Promise<Transfer> {
     assertTransferRole(actor);
     if (input.fromSiteId === input.toSiteId) {
@@ -154,7 +202,6 @@ export class TransferService {
     let committed: { transfer: Transfer; movements: StockMovement[] };
     try {
       committed = await this.dependencies.prisma.$transaction(async (tx) => {
-        const movements: StockMovement[] = [];
         const transfer = await tx.transfer.create({
           data: {
             companyId: actor.companyId,
@@ -162,10 +209,16 @@ export class TransferService {
             toSiteId: input.toSiteId,
             vehicle: input.vehicle,
             createdByUserId: actor.userId,
-            status: "DISPATCHED",
+            status: input.draft ? "DRAFT" : "DISPATCHED",
           },
         });
 
+        const dispatchLines: Array<{
+          transferLineId: string;
+          skuId: string;
+          quantity: number;
+          partOfSet: boolean;
+        }> = [];
         for (const line of expandedLines) {
           const transferLine = await tx.transferLine.create({
             data: {
@@ -176,42 +229,108 @@ export class TransferService {
               setSnapshot: line.setSnapshot,
             },
           });
-          try {
-            const movement = await this.ledger.postMovement(tx, {
-              companyId: actor.companyId,
-              skuId: line.skuId,
-              siteId: input.fromSiteId,
-              quantityDelta: -line.quantity,
-              type: "TRANSFER_OUT",
-              reason: `Transfer ${transfer.id} dispatched`,
-              userId: actor.userId,
-              transferLineId: transferLine.id,
-            });
-            movements.push(movement);
-          } catch (error) {
-            if (error instanceof ReservedStockError) {
-              throw new AppError(
-                409,
-                "STOCK_HELD_OR_AT_TAILOR",
-                "Some stock is held for a customer or at the tailor.",
-              );
-            }
-            if (error instanceof InsufficientStockError && line.partOfSet) {
-              throw new AppError(
-                409,
-                "INCOMPLETE_SET",
-                "There is not enough available stock to dispatch every size in the set.",
-              );
-            }
-            throw error;
-          }
+          dispatchLines.push({
+            transferLineId: transferLine.id,
+            skuId: line.skuId,
+            quantity: line.quantity,
+            partOfSet: line.partOfSet,
+          });
         }
+
+        const movements = input.draft
+          ? []
+          : await this.postDispatchMovements(tx, actor, transfer.id, input.fromSiteId, dispatchLines);
 
         const createdTransfer = await tx.transfer.findUniqueOrThrow({
           where: { id: transfer.id },
           include: { lines: true },
         });
         return { transfer: createdTransfer, movements };
+      });
+    } catch (error) {
+      if (error instanceof ReservedStockError) {
+        throw new AppError(
+          409,
+          "STOCK_HELD_OR_AT_TAILOR",
+          "Some stock is held for a customer or at the tailor.",
+        );
+      }
+      if (error instanceof InsufficientStockError) {
+        throw new AppError(
+          409,
+          "INSUFFICIENT_STOCK",
+          "There is not enough on-hand stock to dispatch this quantity.",
+        );
+      }
+      throw error;
+    }
+
+    for (const movement of committed.movements) {
+      await this.ledger.publishCommittedMovement(movement);
+    }
+    return committed.transfer;
+  }
+
+  async dispatchDraft(actor: AuthContext, transferId: string): Promise<Transfer> {
+    assertTransferRole(actor);
+
+    let committed: { transfer: Transfer; movements: StockMovement[] };
+    try {
+      committed = await this.dependencies.prisma.$transaction(async (tx) => {
+        const transfer = await tx.transfer.findFirst({
+          where: { id: transferId, companyId: actor.companyId },
+          include: { lines: { orderBy: { id: "asc" } } },
+        });
+        if (!transfer) {
+          throw new AppError(404, "NOT_FOUND", "Transfer not found.");
+        }
+        assertSiteAccess(actor, [transfer.fromSiteId, transfer.toSiteId]);
+
+        if (transfer.status !== "DRAFT") {
+          throw new AppError(
+            409,
+            "ILLEGAL_TRANSFER_STEP",
+            `Only DRAFT transfers can be dispatched (current status: ${transfer.status}).`,
+          );
+        }
+
+        const updated = await tx.transfer.updateMany({
+          where: {
+            id: transfer.id,
+            companyId: actor.companyId,
+            status: "DRAFT",
+          },
+          data: {
+            status: "DISPATCHED",
+            dispatchedAt: new Date(),
+          },
+        });
+        if (updated.count !== 1) {
+          throw new AppError(
+            409,
+            "ILLEGAL_TRANSFER_STEP",
+            "Transfer is no longer in DRAFT status.",
+          );
+        }
+
+        const movements = await this.postDispatchMovements(
+          tx,
+          actor,
+          transfer.id,
+          transfer.fromSiteId,
+          transfer.lines.map((line) => ({
+            transferLineId: line.id,
+            skuId: line.skuId,
+            quantity: line.quantityDispatched,
+            partOfSet: line.setSnapshot !== null,
+          })),
+        );
+
+        const dispatchedTransfer = await tx.transfer.findUniqueOrThrow({
+          where: { id: transfer.id },
+          include: { lines: { orderBy: { id: "asc" } } },
+        });
+        return { transfer: dispatchedTransfer, movements };
       });
     } catch (error) {
       if (error instanceof ReservedStockError) {
@@ -254,6 +373,13 @@ export class TransferService {
         throw new AppError(404, "NOT_FOUND", "Transfer not found.");
       }
       assertSiteAccess(actor, [transfer.toSiteId]);
+      if (transfer.status === "DRAFT") {
+        throw new AppError(
+          409,
+          "TRANSFER_NOT_DISPATCHED",
+          "Transfer has not been dispatched yet.",
+        );
+      }
       if (transfer.status !== "DISPATCHED") {
         throw new AppError(409, "TRANSFER_ALREADY_RECEIVED", "This transfer has already been received.");
       }

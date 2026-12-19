@@ -2,7 +2,11 @@ import { Prisma } from "@prisma/client";
 import { AppError } from "../../middleware/errors.js";
 import { requireRole, requireSiteAccess } from "../auth/auth.service.js";
 import type { AuthContext, TransferDependencies } from "../transfers/contracts.js";
-import { LedgerService } from "./ledger.service.js";
+import {
+  InsufficientStockError,
+  LedgerService,
+  ReservedStockError,
+} from "./ledger.service.js";
 
 type StockDependencies = Pick<
   TransferDependencies,
@@ -310,6 +314,20 @@ export class StockService {
     return { mrp };
   }
 
+  private mapLedgerError(
+    error: unknown,
+    insufficientMessage: string,
+    reservedMessage: string,
+  ): never {
+    if (error instanceof ReservedStockError) {
+      throw new AppError(409, "STOCK_HELD_OR_AT_TAILOR", reservedMessage);
+    }
+    if (error instanceof InsufficientStockError) {
+      throw new AppError(409, "INSUFFICIENT_STOCK", insufficientMessage);
+    }
+    throw error;
+  }
+
   async adjustStock(
     actor: AuthContext,
     input: {
@@ -365,17 +383,26 @@ export class StockService {
       ? `${input.reason}: ${input.note.trim()}`
       : input.reason;
 
-    const movement = await this.dependencies.prisma.$transaction((tx) =>
-      ledger.postMovement(tx, {
-        companyId: actor.companyId,
-        skuId: input.skuId,
-        siteId: input.siteId,
-        quantityDelta: input.quantityDelta,
-        type: "ADJUSTMENT",
-        reason: reasonText,
-        userId: actor.userId,
-      }),
-    );
+    let movement;
+    try {
+      movement = await this.dependencies.prisma.$transaction((tx) =>
+        ledger.postMovement(tx, {
+          companyId: actor.companyId,
+          skuId: input.skuId,
+          siteId: input.siteId,
+          quantityDelta: input.quantityDelta,
+          type: "ADJUSTMENT",
+          reason: reasonText,
+          userId: actor.userId,
+        }),
+      );
+    } catch (error) {
+      this.mapLedgerError(
+        error,
+        "There is not enough on-hand stock for this adjustment.",
+        "Some stock is held for a customer or at the tailor.",
+      );
+    }
 
     await ledger.publishCommittedMovement(movement);
     return movement;
@@ -406,22 +433,31 @@ export class StockService {
     );
     const reason = input.note?.trim() ? `daily_sale: ${input.note.trim()}` : "daily_sale";
 
-    const movements = await this.dependencies.prisma.$transaction(async (tx) => {
-      const created = [];
-      for (const line of input.lines) {
-        const movement = await ledger.postMovement(tx, {
-          companyId: actor.companyId,
-          skuId: line.skuId,
-          siteId: input.siteId,
-          quantityDelta: -line.quantity,
-          type: "SALE",
-          reason,
-          userId: actor.userId,
-        });
-        created.push(movement);
-      }
-      return created;
-    });
+    let movements;
+    try {
+      movements = await this.dependencies.prisma.$transaction(async (tx) => {
+        const created = [];
+        for (const line of input.lines) {
+          const movement = await ledger.postMovement(tx, {
+            companyId: actor.companyId,
+            skuId: line.skuId,
+            siteId: input.siteId,
+            quantityDelta: -line.quantity,
+            type: "SALE",
+            reason,
+            userId: actor.userId,
+          });
+          created.push(movement);
+        }
+        return created;
+      });
+    } catch (error) {
+      this.mapLedgerError(
+        error,
+        "There is not enough available stock for this sale.",
+        "A piece on hold for a customer or at the tailor is not available for sale.",
+      );
+    }
 
     for (const movement of movements) {
       await ledger.publishCommittedMovement(movement);
