@@ -11,6 +11,7 @@ const dispatchSchema = z.object({
   fromSiteId: uuid,
   toSiteId: uuid,
   vehicle: z.string().trim().max(120).optional(),
+  draft: z.boolean().optional(),
   lines: z
     .array(
       z.union([
@@ -42,7 +43,7 @@ const receiveSchema = z.object({
 });
 
 const listQuerySchema = z.object({
-  status: z.enum(["DISPATCHED", "RECEIVED", "CLOSED"]).optional(),
+  status: z.enum(["DRAFT", "DISPATCHED", "RECEIVED", "CLOSED"]).optional(),
 });
 
 function asyncRoute(
@@ -92,6 +93,16 @@ export function createTransferRouter(dependencies: TransferDependencies): Router
       const body = dispatchSchema.parse(request.body);
       const transfer = await transfers.dispatch(actor, body);
       response.status(201).json(transfer);
+    }),
+  );
+
+  router.post(
+    "/:id/dispatch",
+    asyncRoute(async (request, response) => {
+      const actor = await requireActor(request);
+      const transferId = uuid.parse(request.params.id);
+      const transfer = await transfers.dispatchDraft(actor, transferId);
+      response.status(200).json(transfer);
     }),
   );
 

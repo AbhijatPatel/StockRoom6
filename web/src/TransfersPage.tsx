@@ -103,8 +103,7 @@ export default function TransfersPage() {
     );
   }
 
-  async function submitDispatch(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function submitTransfer(asDraft: boolean) {
     setError(null);
     setDispatched(null);
 
@@ -150,6 +149,7 @@ export default function TransfersPage() {
         fromSiteId: normalizedFromSiteId,
         toSiteId: normalizedToSiteId,
         ...(vehicle.trim() ? { vehicle: vehicle.trim() } : {}),
+        ...(asDraft ? { draft: true } : {}),
         lines: parsedLines,
       });
       setDispatched(result);
@@ -160,11 +160,16 @@ export default function TransfersPage() {
       setError(
         reason instanceof Error
           ? reason.message
-          : "The transfer could not be dispatched.",
+          : "The transfer could not be submitted.",
       );
     } finally {
       setSubmitting(false);
     }
+  }
+
+  async function submitDispatch(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    await submitTransfer(false);
   }
 
   return (
@@ -369,21 +374,37 @@ export default function TransfersPage() {
             )}
 
             <div className="transfer-submit-row">
-              <p>Dispatch is final. Corrections must be recorded as reversals.</p>
-              <button className="dispatch-button" type="submit" disabled={submitting}>
-                {submitting ? "Dispatching..." : "Dispatch transfer"}
-              </button>
+              <p>Save as a draft before shipping, or dispatch immediately to deduct available stock and move pieces in transit.</p>
+              <div style={{ display: "flex", gap: 8 }}>
+                <button
+                  className="secondary-btn"
+                  type="button"
+                  disabled={submitting}
+                  onClick={() => void submitTransfer(true)}
+                >
+                  Save Draft
+                </button>
+                <button className="dispatch-button" type="submit" disabled={submitting}>
+                  {submitting ? "Dispatching..." : "Dispatch transfer"}
+                </button>
+              </div>
             </div>
           </form>
 
           {dispatched && (
             <section className="transfer-success" role="status" aria-live="polite">
-              <p className="eyebrow">DISPATCH RECORDED</p>
-              <h3>Transfer is in transit</h3>
+              <p className="eyebrow">
+                {dispatched.status === "DRAFT" ? "DRAFT SAVED" : "DISPATCH RECORDED"}
+              </p>
+              <h3>
+                {dispatched.status === "DRAFT"
+                  ? "Transfer saved as draft (not yet in transit)"
+                  : "Transfer is in transit"}
+              </h3>
               <p>
                 Transfer <code>{dispatched.id}</code> is now{" "}
                 {dispatched.status.toLowerCase()}. {dispatched.lines.length}{" "}
-                ledger line{dispatched.lines.length === 1 ? "" : "s"} recorded.
+                line{dispatched.lines.length === 1 ? "" : "s"} recorded.
               </p>
               <button
                 type="button"

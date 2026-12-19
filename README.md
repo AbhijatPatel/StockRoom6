@@ -135,6 +135,17 @@ npm run dev:web
 
 ---
 
+## Live Deployment (Render)
+
+- **Web App:** [https://stockroom6-web.onrender.com](https://stockroom6-web.onrender.com)
+- **API Health Check:** [https://stockroom6-api.onrender.com/api/v1/health](https://stockroom6-api.onrender.com/api/v1/health) *(Free-tier instances may take ~20–30 seconds on initial cold start)*
+- **Reviewer Test Accounts (`seed-kashvi.ts`):**
+  - Company Code: `KASHVI`
+  - Default Seeded Password: `Kashvi@2026` *(override in environment via `SEED_DEFAULT_PASSWORD`)*
+  - Admin: `admin` (`administrator`) | Store Manager (`S1`): `mgr_s1` | Floor Staff (`S1`): `staff_s1` | Viewer: `viewer`
+
+---
+
 ## Verification, Typecheck & Build
 
 With PostgreSQL and Redis running locally (matching `.env`):
@@ -145,7 +156,7 @@ npm test
 npm run build
 ```
 
-All 16 `api/test/` Vitest suites (`46` tests — unit tests + concurrent ledger, transfers, auth/RBAC, multi-company schema uniqueness, receiving, blind counts, holds, ageing, BullMQ data loader idempotency, and Socket.IO tenant room isolation) and both workspace builds (`tsc` + `vite build`) run via CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)).
+All 16 `api/test/` Vitest suites (`48` tests — unit tests + concurrent ledger, draft/dispatched/received transfers, auth/RBAC, multi-company schema uniqueness, receiving, blind counts, holds, ageing, BullMQ data loader idempotency, and Socket.IO tenant room isolation) and both workspace builds (`tsc` + `vite build`) run via CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)).
 
 ---
 

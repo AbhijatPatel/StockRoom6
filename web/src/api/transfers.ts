@@ -1,12 +1,13 @@
 import { authHeaders } from "./client";
 import { apiUrl } from "./url";
 
-export type TransferStatus = "DISPATCHED" | "RECEIVED" | "CLOSED";
+export type TransferStatus = "DRAFT" | "DISPATCHED" | "RECEIVED" | "CLOSED";
 
 export interface DispatchTransferInput {
   fromSiteId: string;
   toSiteId: string;
   vehicle?: string;
+  draft?: boolean;
   lines: Array<{ skuId: string; quantity: number }>;
 }
 
@@ -60,7 +61,12 @@ function isOptionalString(value: unknown): value is string | null | undefined {
 }
 
 function isTransferStatus(value: unknown): value is TransferStatus {
-  return value === "DISPATCHED" || value === "RECEIVED" || value === "CLOSED";
+  return (
+    value === "DRAFT" ||
+    value === "DISPATCHED" ||
+    value === "RECEIVED" ||
+    value === "CLOSED"
+  );
 }
 
 function isTransferLine(value: unknown): value is TransferLine {
@@ -220,6 +226,21 @@ export async function dispatchTransfer(
       body: JSON.stringify(input),
     },
     "Transfer dispatch failed",
+    validateTransferPayload,
+  );
+}
+
+export async function dispatchDraftTransfer(
+  transferId: string,
+): Promise<TransferRecord> {
+  return requestJson(
+    `/api/v1/transfers/${encodeURIComponent(transferId)}/dispatch`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({}),
+    },
+    "Dispatching draft transfer failed",
     validateTransferPayload,
   );
 }

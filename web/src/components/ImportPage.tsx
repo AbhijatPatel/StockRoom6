@@ -50,6 +50,19 @@ export default function ImportPage() {
     setCsvText("");
   }
 
+  async function pollUntilSettled(jobId: string): Promise<ImportJobRecord> {
+    let report = await getImportReport(jobId);
+    const deadline = Date.now() + 20_000;
+    while (
+      (report.status === "QUEUED" || report.status === "PROCESSING") &&
+      Date.now() < deadline
+    ) {
+      await new Promise((resolve) => setTimeout(resolve, 450));
+      report = await getImportReport(jobId);
+    }
+    return report;
+  }
+
   async function handleUpload(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
@@ -60,12 +73,20 @@ export default function ImportPage() {
         fileName,
         ...(fileBase64 ? { contentBase64: fileBase64 } : { csvText }),
       });
-      setStatusMessage(
-        job.status === "COMPLETED"
-          ? `Import completed (${job.loadedAsIsCount} as-is, ${job.loadedCorrectedCount} corrected, ${job.skippedCount} skipped).`
-          : `Import job queued (${job.id}). Click 'View Report' in a moment to inspect progress.`,
-      );
-      const report = await getImportReport(job.id);
+      if (job.status === "QUEUED" || job.status === "PROCESSING") {
+        setStatusMessage(`Import job queued (${job.id}); waiting for BullMQ worker...`);
+      }
+      const report = await pollUntilSettled(job.id);
+      if (report.status === "COMPLETED") {
+        const dupNote = report.duplicateOfJobId ? " (duplicate file — idempotent no-op)" : "";
+        setStatusMessage(
+          `Import completed${dupNote}: ${report.loadedAsIsCount} as-is, ${report.loadedCorrectedCount} corrected, ${report.skippedCount} skipped.`,
+        );
+      } else if (report.status === "FAILED") {
+        setError(`Import job failed${report.errorMessage ? `: ${report.errorMessage}` : "."}`);
+      } else {
+        setStatusMessage(`Import job ${report.status.toLowerCase()} (${report.id}). Click 'View Report' to refresh.`);
+      }
       setSelectedJob(report);
       await refreshJobs();
     } catch (err) {
@@ -167,8 +188,14 @@ export default function ImportPage() {
         <section className="panel">
           <div className="panel-header">
             <div>
-              <p className="eyebrow">ROW-BY-ROW REPORT</p>
-              <h3>{selectedJob.fileName} ({selectedJob.rows.length} rows)</h3>
+              <p className="eyebrow">ROW-BY-ROW REPORT · {selectedJob.status}</p>
+              <h3>
+                {selectedJob.fileName} ({selectedJob.rows.length} rows)
+              </h3>
+              <p className="heading-copy">
+                As-Is: {selectedJob.loadedAsIsCount} · Corrected: {selectedJob.loadedCorrectedCount} · Skipped: {selectedJob.skippedCount}
+                {selectedJob.duplicateOfJobId ? " · Idempotent repeat (no duplicate movements posted)" : ""}
+              </p>
             </div>
           </div>
           <div className="stock-grid-scroll">
