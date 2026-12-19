@@ -63,6 +63,8 @@ export interface PurchaseOrderRecord {
   siteId: string;
   season: string;
   status: string;
+  ownershipType?: "OWNED" | "SALE_OR_RETURN";
+  returnDueDate?: string | null;
   createdAt: string;
   lines: Array<{
     id: string;
@@ -334,6 +336,8 @@ export async function createPurchaseOrder(input: {
   supplier: string;
   siteId: string;
   season: string;
+  ownershipType?: "OWNED" | "SALE_OR_RETURN";
+  returnDueDate?: string;
   lines: Array<{ skuId?: string; setDefinitionId?: string; colourCode?: string; quantityOrdered: number }>;
 }) {
   return apiJson<{ purchaseOrder: PurchaseOrderRecord }>(
@@ -554,4 +558,130 @@ export async function uploadImportJob(input: {
     "Failed to queue import job",
   );
   return res.importJob;
+}
+
+export interface SorLotRecord {
+  id: string;
+  purchaseOrderId: string | null;
+  siteId: string;
+  siteCode: string | null;
+  siteName: string | null;
+  skuId: string;
+  skuCode: string | null;
+  styleId: string | null;
+  styleCode: string | null;
+  styleName: string | null;
+  colour: string | null;
+  size: string | null;
+  unitMrp: number;
+  supplier: string;
+  season: string | null;
+  returnDueDate: string;
+  quantityReceived: number;
+  quantitySold: number;
+  quantityReturned: number;
+  remainingDue: number;
+  payableAmount: number;
+}
+
+export interface SupplierReturnRecord {
+  id: string;
+  supplier: string;
+  siteId: string;
+  siteCode: string | null;
+  siteName: string | null;
+  referenceNumber: string;
+  note: string | null;
+  returnedAt: string;
+  totalReturned: number;
+  lines: Array<{
+    id: string;
+    sorLotId: string;
+    skuId: string;
+    skuCode: string | null;
+    styleCode: string | null;
+    styleName: string | null;
+    colour: string | null;
+    size: string | null;
+    quantityReturned: number;
+  }>;
+}
+
+export interface SorReturnDueReport {
+  dueBefore: string | null;
+  suppliers: Array<{
+    supplier: string;
+    earliestDueDate: string;
+    totalReceived: number;
+    totalSold: number;
+    totalReturned: number;
+    totalDueBack: number;
+    totalPayableAmount: number;
+    lots: SorLotRecord[];
+  }>;
+}
+
+export async function listSorLots(filters?: {
+  supplier?: string;
+  siteId?: string;
+  dueBefore?: string;
+}): Promise<SorLotRecord[]> {
+  const params = new URLSearchParams();
+  if (filters?.supplier) params.set("supplier", filters.supplier);
+  if (filters?.siteId) params.set("siteId", filters.siteId);
+  if (filters?.dueBefore) params.set("dueBefore", filters.dueBefore);
+  const query = params.toString() ? `?${params.toString()}` : "";
+  const res = await apiJson<{ lots: SorLotRecord[] }>(
+    `/api/v1/sor/lots${query}`,
+    { method: "GET" },
+    "Failed to load Sale-or-Return stock lots",
+  );
+  return res.lots;
+}
+
+export async function recordSorSale(input: {
+  sorLotId: string;
+  quantity: number;
+  reference?: string;
+  note?: string;
+}) {
+  return apiJson(
+    "/api/v1/sor/sales",
+    { method: "POST", body: JSON.stringify(input) },
+    "Failed to record Sale-or-Return sale",
+  );
+}
+
+export async function listSorReturns(): Promise<SupplierReturnRecord[]> {
+  const res = await apiJson<{ returns: SupplierReturnRecord[] }>(
+    "/api/v1/sor/returns",
+    { method: "GET" },
+    "Failed to load supplier returns",
+  );
+  return res.returns;
+}
+
+export async function createSorReturn(input: {
+  supplier: string;
+  siteId: string;
+  referenceNumber: string;
+  note?: string;
+  lines: Array<{ sorLotId: string; quantityReturned: number }>;
+}) {
+  return apiJson(
+    "/api/v1/sor/returns",
+    { method: "POST", body: JSON.stringify(input) },
+    "Failed to record supplier return",
+  );
+}
+
+export async function getSorReturnDueReport(
+  dueBefore?: string,
+): Promise<SorReturnDueReport> {
+  const query = dueBefore ? `?dueBefore=${encodeURIComponent(dueBefore)}` : "";
+  return apiJson<SorReturnDueReport>(
+    `/api/v1/sor/return-due-report${query}`,
+    { method: "GET" },
+    "Failed to load Sale-or-Return due report",
+  );
 }

@@ -11,6 +11,8 @@ const createPoSchema = z.object({
   supplier: z.string().trim().min(1).max(120),
   siteId: uuid,
   season: z.string().trim().min(1).max(60),
+  ownershipType: z.enum(["OWNED", "SALE_OR_RETURN"]).optional(),
+  returnDueDate: z.coerce.date().optional(),
   lines: z
     .array(
       z.object({

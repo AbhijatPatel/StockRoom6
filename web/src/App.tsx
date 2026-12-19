@@ -18,6 +18,7 @@ import CountsPage from "./components/CountsPage";
 import HoldsTailorPage from "./components/HoldsTailorPage";
 import ImportPage from "./components/ImportPage";
 import ReceivingPage from "./components/ReceivingPage";
+import SorPage from "./components/SorPage";
 import StockCardModal from "./components/StockCardModal";
 import TransfersPage from "./TransfersPage";
 
@@ -28,6 +29,7 @@ type AppView =
   | "counts"
   | "holds"
   | "ageing"
+  | "sor"
   | "imports"
   | "admin";
 
@@ -309,6 +311,7 @@ export default function App() {
               ["counts", "☷", "Counts"],
               ["holds", "⚑", "Holds & Tailor"],
               ["ageing", "◔", "Ageing >90d"],
+              ["sor", "↺", "Sale-or-Return"],
               ["imports", "⇪", "Data Import"],
               ["admin", "⚙", "Admin"],
             ] as const
@@ -509,7 +512,7 @@ export default function App() {
                 />
                 <div>
                   <p className="eyebrow">STAFF SIGN-IN REQUIRED</p>
-                  <h2>Sign in to access {activeView === "holds" ? "Holds & Tailor" : activeView === "ageing" ? "Ageing >90d" : activeView === "imports" ? "Data Import" : activeView.charAt(0).toUpperCase() + activeView.slice(1)}</h2>
+                  <h2>Sign in to access {activeView === "holds" ? "Holds & Tailor" : activeView === "ageing" ? "Ageing >90d" : activeView === "sor" ? "Sale-or-Return" : activeView === "imports" ? "Data Import" : activeView.charAt(0).toUpperCase() + activeView.slice(1)}</h2>
                 </div>
               </div>
               <p className="heading-copy">
@@ -850,6 +853,8 @@ export default function App() {
           <HoldsTailorPage />
         ) : activeView === "ageing" ? (
           <AgeingPage />
+        ) : activeView === "sor" ? (
+          <SorPage />
         ) : activeView === "imports" ? (
           <ImportPage />
         ) : (

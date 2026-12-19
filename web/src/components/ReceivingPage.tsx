@@ -25,6 +25,8 @@ export default function ReceivingPage() {
   const [supplier, setSupplier] = useState("Jaipur Loom House");
   const [siteId, setSiteId] = useState("");
   const [season, setSeason] = useState("AW26");
+  const [ownershipType, setOwnershipType] = useState<"OWNED" | "SALE_OR_RETURN">("OWNED");
+  const [returnDueDate, setReturnDueDate] = useState("2026-02-15");
   const [lineMode, setLineMode] = useState<"set" | "piece">("set");
   const [selectedSetId, setSelectedSetId] = useState("");
   const [selectedSkuId, setSelectedSkuId] = useState("");
@@ -90,6 +92,8 @@ export default function ReceivingPage() {
         supplier: supplier.trim(),
         siteId,
         season: season.trim(),
+        ownershipType,
+        ...(ownershipType === "SALE_OR_RETURN" ? { returnDueDate } : {}),
         lines: [
           lineMode === "set"
             ? { setDefinitionId: selectedSetId, colourCode: colourCode.trim(), quantityOrdered: qty }
@@ -184,6 +188,37 @@ export default function ReceivingPage() {
             </div>
             <div className="form-grid-2">
               <label>
+                <span>Stock Ownership</span>
+                <select
+                  value={ownershipType}
+                  onChange={(e) =>
+                    setOwnershipType(
+                      e.target.value === "SALE_OR_RETURN" ? "SALE_OR_RETURN" : "OWNED",
+                    )
+                  }
+                >
+                  <option value="OWNED">Owned Inventory</option>
+                  <option value="SALE_OR_RETURN">Sale-or-Return (Supplier Consignment)</option>
+                </select>
+              </label>
+              {ownershipType === "SALE_OR_RETURN" ? (
+                <label>
+                  <span>Return Due Date</span>
+                  <input
+                    type="date"
+                    value={returnDueDate}
+                    onChange={(e) => setReturnDueDate(e.target.value)}
+                    required
+                  />
+                </label>
+              ) : (
+                <div className="muted-copy" style={{ alignSelf: "end", paddingBottom: 8 }}>
+                  Standard company-owned purchase order.
+                </div>
+              )}
+            </div>
+            <div className="form-grid-2">
+              <label>
                 <span>Order Line Mode</span>
                 <select
                   value={lineMode}
@@ -252,6 +287,7 @@ export default function ReceivingPage() {
                 {orders.map((po) => (
                   <option key={po.id} value={po.id}>
                     {po.poNumber} · {po.supplier} · {po.status}
+                    {po.ownershipType === "SALE_OR_RETURN" ? ` [SOR due ${po.returnDueDate?.slice(0, 10) ?? ""}]` : ""}
                   </option>
                 ))}
               </select>

@@ -153,6 +153,9 @@ model Company {
   tailorAllocations TailorAllocation[]
   importJobs        ImportJob[]
   stockRequests     StockRequest[]
+  sorLots           SorLot[]
+  sorMovements      SorMovement[]
+  supplierReturns   SupplierReturn[]
 
   @@map("companies")
 }
@@ -292,6 +295,8 @@ model PurchaseOrder {
   siteId          String              @map("site_id") @db.Uuid
   season          String              @db.VarChar(60)
   status          String              @default("OPEN") @db.VarChar(20)
+  ownershipType   String              @default("OWNED") @map("ownership_type") @db.VarChar(20)
+  returnDueDate   DateTime?           @map("return_due_date") @db.Date
   createdByUserId String              @map("created_by_user_id") @db.Uuid
   createdAt       DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
 
@@ -519,4 +524,82 @@ model ChallanArtifact {
 
   @@unique([companyId, transferId])
   @@map("challan_artifacts")
+}
+
+model SorLot {
+  id               String               @id @default(uuid()) @db.Uuid
+  companyId        String               @map("company_id") @db.Uuid
+  purchaseOrderId  String?              @map("purchase_order_id") @db.Uuid
+  siteId           String               @map("site_id") @db.Uuid
+  skuId            String               @map("sku_id") @db.Uuid
+  supplier         String               @db.VarChar(120)
+  season           String?              @db.VarChar(60)
+  returnDueDate    DateTime             @map("return_due_date") @db.Date
+  quantityReceived Int                  @default(0) @map("quantity_received")
+  quantitySold     Int                  @default(0) @map("quantity_sold")
+  quantityReturned Int                  @default(0) @map("quantity_returned")
+  createdAt        DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company          Company              @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  movements        SorMovement[]
+  returnLines      SupplierReturnLine[]
+
+  @@unique([companyId, id])
+  @@index([companyId, supplier, returnDueDate])
+  @@index([companyId, siteId, skuId])
+  @@map("sor_lots")
+}
+
+model SorMovement {
+  id            String   @id @default(uuid()) @db.Uuid
+  companyId     String   @map("company_id") @db.Uuid
+  sorLotId      String   @map("sor_lot_id") @db.Uuid
+  siteId        String   @map("site_id") @db.Uuid
+  skuId         String   @map("sku_id") @db.Uuid
+  type          String   @db.VarChar(30)
+  quantityDelta Int      @map("quantity_delta")
+  reason        String   @db.VarChar(500)
+  reference     String?  @db.VarChar(120)
+  userId        String   @map("user_id") @db.Uuid
+  occurredAt    DateTime @default(now()) @map("occurred_at") @db.Timestamptz(6)
+
+  company       Company  @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  lot           SorLot   @relation(fields: [companyId, sorLotId], references: [companyId, id], onDelete: Restrict)
+
+  @@index([companyId, sorLotId, occurredAt])
+  @@map("sor_movements")
+}
+
+model SupplierReturn {
+  id               String               @id @default(uuid()) @db.Uuid
+  companyId        String               @map("company_id") @db.Uuid
+  supplier         String               @db.VarChar(120)
+  siteId           String               @map("site_id") @db.Uuid
+  referenceNumber  String               @map("reference_number") @db.VarChar(80)
+  note             String?              @db.VarChar(500)
+  returnedByUserId String               @map("returned_by_user_id") @db.Uuid
+  returnedAt       DateTime             @default(now()) @map("returned_at") @db.Timestamptz(6)
+
+  company          Company              @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  lines            SupplierReturnLine[]
+
+  @@unique([companyId, id])
+  @@index([companyId, supplier, returnedAt])
+  @@map("supplier_returns")
+}
+
+model SupplierReturnLine {
+  id               String         @id @default(uuid()) @db.Uuid
+  companyId        String         @map("company_id") @db.Uuid
+  supplierReturnId String         @map("supplier_return_id") @db.Uuid
+  sorLotId         String         @map("sor_lot_id") @db.Uuid
+  skuId            String         @map("sku_id") @db.Uuid
+  quantityReturned Int            @map("quantity_returned")
+
+  supplierReturn   SupplierReturn @relation(fields: [companyId, supplierReturnId], references: [companyId, id], onDelete: Cascade)
+  sorLot           SorLot         @relation(fields: [companyId, sorLotId], references: [companyId, id], onDelete: Restrict)
+
+  @@index([companyId, supplierReturnId])
+  @@map("supplier_return_lines")
 }

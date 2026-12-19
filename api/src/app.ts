@@ -12,6 +12,7 @@ import type { IImportJobQueue } from "./modules/imports/imports.service.js";
 import { createStockRouter } from "./modules/ledger/stock.routes.js";
 import { createOrgRouter } from "./modules/organisations/org.routes.js";
 import { createReceivingRouter } from "./modules/receiving/receiving.routes.js";
+import { createSorRouter } from "./modules/sor/sor.routes.js";
 import type { TransferDependencies } from "./modules/transfers/contracts.js";
 import type { ChallanApiDependencies } from "./modules/transfers/challan.contracts.js";
 import { createChallanRouter } from "./modules/transfers/challan.routes.js";
@@ -67,6 +68,7 @@ export function createApp(dependencies?: AppDependencies): Express {
     app.use("/api/v1/counts", createCountsRouter(dependencies));
     app.use("/api/v1", createHoldsRouter(dependencies));
     app.use("/api/v1/ageing", createAgeingRouter(dependencies));
+    app.use("/api/v1/sor", createSorRouter(dependencies));
     app.use("/api/v1/stock-requests", createStockRequestsRouter(dependencies));
     app.use("/api/v1/imports", createImportsRouter(dependencies, dependencies.importQueue));
 

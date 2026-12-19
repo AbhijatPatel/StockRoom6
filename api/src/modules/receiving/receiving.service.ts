@@ -3,13 +3,18 @@ import { AppError } from "../../middleware/errors.js";
 import { requireRole, requireSiteAccess } from "../auth/auth.service.js";
 import { LedgerService } from "../ledger/ledger.service.js";
 import type { IStockEventPublisher } from "../ledger/stock-events.js";
+import { SorService } from "../sor/sor.service.js";
 import type { AuthContext } from "../transfers/contracts.js";
+
+export type OwnershipType = "OWNED" | "SALE_OR_RETURN";
 
 export interface CreatePurchaseOrderInput {
   poNumber: string;
   supplier: string;
   siteId: string;
   season: string;
+  ownershipType?: OwnershipType;
+  returnDueDate?: Date;
   lines: Array<{
     skuId?: string;
     setDefinitionId?: string;
@@ -142,6 +147,15 @@ export class ReceivingService {
       }
     }
 
+    const ownershipType: OwnershipType = input.ownershipType ?? "OWNED";
+    if (ownershipType === "SALE_OR_RETURN" && !input.returnDueDate) {
+      throw new AppError(
+        400,
+        "VALIDATION_ERROR",
+        "Sale-or-Return purchase orders require a returnDueDate.",
+      );
+    }
+
     return this.prisma.purchaseOrder.create({
       data: {
         companyId: actor.companyId,
@@ -150,6 +164,8 @@ export class ReceivingService {
         siteId: input.siteId,
         season: input.season.trim(),
         status: "OPEN",
+        ownershipType,
+        returnDueDate: ownershipType === "SALE_OR_RETURN" ? input.returnDueDate! : null,
         createdByUserId: actor.userId,
         lines: {
           create: input.lines.map((line) => ({
@@ -173,6 +189,7 @@ export class ReceivingService {
     );
 
     const ledger = new LedgerService(this.prisma, this.stockEventPublisher);
+    const sor = new SorService(this.prisma);
     const receivedAt = input.receivedAt ?? new Date();
 
     const { receipt, committedMovements } = await this.prisma.$transaction(
@@ -229,6 +246,9 @@ export class ReceivingService {
 
         const movements = [];
 
+        const isSorPo = po.ownershipType === "SALE_OR_RETURN";
+        const sorDueDate = po.returnDueDate ?? new Date("2026-02-15T00:00:00.000Z");
+
         for (const [poLineId, qtyToAdd] of aggregatedByLine) {
           const poLine = lineById.get(poLineId)!;
           let piecesAdded = 0;
@@ -241,25 +261,41 @@ export class ReceivingService {
               throw new AppError(404, "NOT_FOUND", `SKU ${poLine.skuId} not found.`);
             }
 
-            const movement = await ledger.postMovement(tx, {
-              companyId: actor.companyId,
-              skuId: sku.id,
-              siteId: po.siteId,
-              quantityDelta: qtyToAdd,
-              type: "RECEIPT",
-              reason: `PO ${po.poNumber} Challan ${input.supplierChallanNumber.trim()}`,
-              userId: actor.userId,
-            });
-            movements.push(movement);
-            piecesAdded = qtyToAdd;
+            if (isSorPo) {
+              await sor.recordReceiptIntoLot(tx, {
+                companyId: actor.companyId,
+                purchaseOrderId: po.id,
+                siteId: po.siteId,
+                skuId: sku.id,
+                supplier: po.supplier,
+                season: effectiveSeason,
+                returnDueDate: sorDueDate,
+                quantity: qtyToAdd,
+                reason: `SOR PO ${po.poNumber} Challan ${input.supplierChallanNumber.trim()}`,
+                reference: input.supplierChallanNumber.trim(),
+                userId: actor.userId,
+              });
+            } else {
+              const movement = await ledger.postMovement(tx, {
+                companyId: actor.companyId,
+                skuId: sku.id,
+                siteId: po.siteId,
+                quantityDelta: qtyToAdd,
+                type: "RECEIPT",
+                reason: `PO ${po.poNumber} Challan ${input.supplierChallanNumber.trim()}`,
+                userId: actor.userId,
+              });
+              movements.push(movement);
 
-            await this.recordFirstReceiptDate(
-              tx,
-              actor.companyId,
-              sku.styleId,
-              sku.colour,
-              receivedAt,
-            );
+              await this.recordFirstReceiptDate(
+                tx,
+                actor.companyId,
+                sku.styleId,
+                sku.colour,
+                receivedAt,
+              );
+            }
+            piecesAdded = qtyToAdd;
           } else if (poLine.setDefinitionId) {
             const setDef = await tx.setDefinition.findFirst({
               where: { id: poLine.setDefinitionId, companyId: actor.companyId },
@@ -309,56 +345,74 @@ export class ReceivingService {
                 });
               }
 
-              const movement = await ledger.postMovement(tx, {
-                companyId: actor.companyId,
-                skuId: variant.id,
-                siteId: po.siteId,
-                quantityDelta: componentPieces,
-                type: "RECEIPT",
-                reason: `PO ${po.poNumber} Set ${setDef.name} Challan ${input.supplierChallanNumber.trim()}`,
-                userId: actor.userId,
-              });
-              movements.push(movement);
+              if (isSorPo) {
+                await sor.recordReceiptIntoLot(tx, {
+                  companyId: actor.companyId,
+                  purchaseOrderId: po.id,
+                  siteId: po.siteId,
+                  skuId: variant.id,
+                  supplier: po.supplier,
+                  season: effectiveSeason,
+                  returnDueDate: sorDueDate,
+                  quantity: componentPieces,
+                  reason: `SOR PO ${po.poNumber} Set ${setDef.name} Challan ${input.supplierChallanNumber.trim()}`,
+                  reference: input.supplierChallanNumber.trim(),
+                  userId: actor.userId,
+                });
+              } else {
+                const movement = await ledger.postMovement(tx, {
+                  companyId: actor.companyId,
+                  skuId: variant.id,
+                  siteId: po.siteId,
+                  quantityDelta: componentPieces,
+                  type: "RECEIPT",
+                  reason: `PO ${po.poNumber} Set ${setDef.name} Challan ${input.supplierChallanNumber.trim()}`,
+                  userId: actor.userId,
+                });
+                movements.push(movement);
+              }
             }
 
-            await this.recordFirstReceiptDate(
-              tx,
-              actor.companyId,
-              setDef.styleId,
-              colour,
-              receivedAt,
-            );
+            if (!isSorPo) {
+              await this.recordFirstReceiptDate(
+                tx,
+                actor.companyId,
+                setDef.styleId,
+                colour,
+                receivedAt,
+              );
 
-            await tx.setCountBalance.upsert({
-              where: {
-                companyId_siteId_setDefinitionId: {
+              await tx.setCountBalance.upsert({
+                where: {
+                  companyId_siteId_setDefinitionId: {
+                    companyId: actor.companyId,
+                    siteId: po.siteId,
+                    setDefinitionId: setDef.id,
+                  },
+                },
+                create: {
                   companyId: actor.companyId,
                   siteId: po.siteId,
                   setDefinitionId: setDef.id,
+                  intactSets: qtyToAdd,
                 },
-              },
-              create: {
-                companyId: actor.companyId,
-                siteId: po.siteId,
-                setDefinitionId: setDef.id,
-                intactSets: qtyToAdd,
-              },
-              update: {
-                intactSets: { increment: qtyToAdd },
-              },
-            });
+                update: {
+                  intactSets: { increment: qtyToAdd },
+                },
+              });
 
-            await tx.setEvent.create({
-              data: {
-                companyId: actor.companyId,
-                siteId: po.siteId,
-                setDefinitionId: setDef.id,
-                eventType: "RECEIVED_AS_SET",
-                setsDelta: qtyToAdd,
-                reason: `PO ${po.poNumber} Challan ${input.supplierChallanNumber.trim()}`,
-                userId: actor.userId,
-              },
-            });
+              await tx.setEvent.create({
+                data: {
+                  companyId: actor.companyId,
+                  siteId: po.siteId,
+                  setDefinitionId: setDef.id,
+                  eventType: "RECEIVED_AS_SET",
+                  setsDelta: qtyToAdd,
+                  reason: `PO ${po.poNumber} Challan ${input.supplierChallanNumber.trim()}`,
+                  userId: actor.userId,
+                },
+              });
+            }
           }
 
           await tx.purchaseOrderLine.update({
