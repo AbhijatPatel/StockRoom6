@@ -111,6 +111,8 @@ export default function App() {
   const [activeView, setActiveView] = useState<AppView>("inventory");
   const [userSession, setUserSession] = useState<StoredUserSession | null>(() => getStoredUser());
   const [showLoginModal, setShowLoginModal] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [loginCompanyCode, setLoginCompanyCode] = useState("KASHVI");
   const [loginUsername, setLoginUsername] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
@@ -182,38 +184,48 @@ export default function App() {
     return disconnect;
   }, [searchedProductId, userSession, loadStockForId]);
 
+  const checkApiHealth = useCallback(async (signal?: AbortSignal) => {
+    setHealthError(null);
+    try {
+      const response = await fetch(apiUrl("/api/v1/health"), { signal });
+      if (!response.ok) {
+        throw new Error(`The API responded with HTTP ${response.status}.`);
+      }
+
+      const payload: unknown = await response.json();
+      if (!isHealthState(payload)) {
+        throw new Error("The API returned an unexpected health response.");
+      }
+
+      setHealth(payload);
+      setHealthError(null);
+    } catch (reason: unknown) {
+      if (reason instanceof Error && reason.name === "AbortError") {
+        return;
+      }
+      setHealth(null);
+      setHealthError(
+        reason instanceof Error ? reason.message : "The API is unavailable.",
+      );
+    }
+  }, []);
+
   useEffect(() => {
     const controller = new AbortController();
-
-    async function checkApi() {
-      try {
-        const response = await fetch(apiUrl("/api/v1/health"), {
-          signal: controller.signal,
-        });
-        if (!response.ok) {
-          throw new Error(`The API responded with HTTP ${response.status}.`);
-        }
-
-        const payload: unknown = await response.json();
-        if (!isHealthState(payload)) {
-          throw new Error("The API returned an unexpected health response.");
-        }
-
-        setHealth(payload);
-        setHealthError(null);
-      } catch (reason: unknown) {
-        if (reason instanceof Error && reason.name === "AbortError") {
-          return;
-        }
-        setHealthError(
-          reason instanceof Error ? reason.message : "The API is unavailable.",
-        );
-      }
-    }
-
-    void checkApi();
+    void checkApiHealth(controller.signal);
     return () => controller.abort();
-  }, []);
+  }, [checkApiHealth]);
+
+  useEffect(() => {
+    if (!showLoginModal) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setShowLoginModal(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [showLoginModal]);
 
   useEffect(
     () => () => stockRequest.current?.abort(),
@@ -248,21 +260,42 @@ export default function App() {
     (total, row) => total + row.available,
     0,
   );
+  const selectView = useCallback((view: AppView) => {
+    setActiveView(view);
+    setMobileNavOpen(false);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }, []);
+
   return (
     <div className="app-shell">
-      <aside className="sidebar">
+      {mobileNavOpen && (
+        <button
+          type="button"
+          className="mobile-nav-backdrop"
+          aria-label="Close navigation menu"
+          onClick={() => setMobileNavOpen(false)}
+        />
+      )}
+      <aside className={`sidebar ${mobileNavOpen ? "is-open" : ""}`}>
         <a
           className="brand"
           href="#stock"
           aria-label="StockRoom — Kashvi Apparel Retail home"
-          onClick={() => setActiveView("inventory")}
+          onClick={(event) => {
+            event.preventDefault();
+            selectView("inventory");
+          }}
         >
-          <span className="brand-logo-card">
+          <span className="brand-logo-card brand-lockup-3d">
             <img
-              className="brand-logo-img"
+              className="brand-logo-emblem"
               src="/stockroom-logo.png"
-              alt="StockRoom — Inventory Core for Kashvi Apparel Retail"
+              alt="StockRoom logo"
             />
+            <span className="brand-wordmark">
+              <strong>StockRoom</strong>
+              <small>Kashvi Inventory</small>
+            </span>
           </span>
         </a>
 
@@ -284,7 +317,7 @@ export default function App() {
               key={view}
               className={`nav-item ${activeView === view ? "active" : ""}`}
               type="button"
-              onClick={() => setActiveView(view)}
+              onClick={() => selectView(view)}
               aria-current={activeView === view ? "page" : undefined}
             >
               <span className="nav-icon" aria-hidden="true">{icon}</span>
@@ -331,10 +364,21 @@ export default function App() {
 
       <div className="main-column">
         <header className="topbar">
-          <div className="breadcrumb">
-            <span>{userSession?.companyName ?? "Kashvi Apparel Retail"}</span>
-            <span className="breadcrumb-slash">/</span>
-            <strong>{activeView}</strong>
+          <div className="topbar-left">
+            <button
+              type="button"
+              className="mobile-menu-btn"
+              aria-label="Toggle navigation menu"
+              aria-expanded={mobileNavOpen}
+              onClick={() => setMobileNavOpen((open) => !open)}
+            >
+              ☰
+            </button>
+            <div className="breadcrumb">
+              <span>{userSession?.companyName ?? "Kashvi Apparel Retail"}</span>
+              <span className="breadcrumb-slash">/</span>
+              <strong>{activeView}</strong>
+            </div>
           </div>
           <div className="topbar-statuses">
             <span className={`service-status ${socketConnected ? "is-online" : "is-checking"}`}>
@@ -353,17 +397,29 @@ export default function App() {
         </header>
 
         {showLoginModal && (
-          <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Staff sign in">
-            <div className="modal-panel" style={{ maxWidth: 420 }}>
+          <div
+            className="modal-backdrop modal-backdrop-animated"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Staff sign in"
+            onClick={(event) => {
+              if (event.target === event.currentTarget) {
+                setShowLoginModal(false);
+              }
+            }}
+          >
+            <div className="modal-panel modal-panel-3d" style={{ maxWidth: 440 }}>
               <div className="modal-header">
-                <div>
+                <div className="modal-brand-lockup">
                   <img
-                    className="modal-brand-logo"
+                    className="modal-brand-emblem"
                     src="/stockroom-logo.png"
-                    alt="StockRoom — Inventory Core"
+                    alt="StockRoom logo"
                   />
-                  <p className="eyebrow" style={{ marginTop: 8 }}>STAFF AUTHENTICATION</p>
-                  <h3>Sign in to StockRoom</h3>
+                  <div>
+                    <p className="eyebrow">STAFF AUTHENTICATION</p>
+                    <h3>Sign in to StockRoom</h3>
+                  </div>
                 </div>
                 <button type="button" className="secondary-btn" onClick={() => setShowLoginModal(false)}>
                   Close
@@ -371,8 +427,31 @@ export default function App() {
               </div>
               {loginError && <div className="error-banner" role="alert">{loginError}</div>}
               <form className="stacked-form" onSubmit={(e) => void handleLoginSubmit(e)}>
+                <div className="quick-role-row" role="group" aria-label="Quick fill seeded staff usernames">
+                  {([
+                    ["admin", "Admin"],
+                    ["godown", "Godown"],
+                    ["merch", "Merch"],
+                    ["mgr_s1", "Mgr S1"],
+                    ["staff_s1", "Staff S1"],
+                    ["viewer", "Viewer"],
+                  ] as const).map(([username, label]) => (
+                    <button
+                      key={username}
+                      type="button"
+                      className={`role-chip ${loginUsername === username ? "active" : ""}`}
+                      onClick={() => {
+                        setLoginCompanyCode("KASHVI");
+                        setLoginUsername(username);
+                        setLoginError(null);
+                      }}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
                 <label>
-                  <span>Company Code (optional)</span>
+                  <span>Company Code</span>
                   <input
                     value={loginCompanyCode}
                     onChange={(e) => setLoginCompanyCode(e.target.value)}
@@ -381,21 +460,43 @@ export default function App() {
                 </label>
                 <label>
                   <span>Username</span>
-                  <input value={loginUsername} onChange={(e) => setLoginUsername(e.target.value)} required />
+                  <input
+                    value={loginUsername}
+                    onChange={(e) => setLoginUsername(e.target.value)}
+                    placeholder="e.g. admin"
+                    required
+                  />
                 </label>
                 <label>
                   <span>Password</span>
-                  <input type="password" value={loginPassword} onChange={(e) => setLoginPassword(e.target.value)} required />
+                  <div className="password-field-wrap">
+                    <input
+                      type={showPassword ? "text" : "password"}
+                      value={loginPassword}
+                      onChange={(e) => setLoginPassword(e.target.value)}
+                      placeholder="Enter your password"
+                      required
+                    />
+                    <button
+                      type="button"
+                      className="password-toggle-btn"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      aria-label={showPassword ? "Hide password" : "Show password"}
+                    >
+                      {showPassword ? "Hide" : "Show"}
+                    </button>
+                  </div>
                 </label>
                 <p className="search-help">
-                  Seeded Kashvi accounts (`KASHVI`): `admin`, `godown`, `merch`, `mgr_s1`, `staff_s1`, `viewer`. Admins can create additional staff usernames under Admin.
+                  Pick a role chip above to prefill `KASHVI` username. Admins can create additional staff accounts under Admin.
                 </p>
-                <button className="primary-btn" type="submit">Sign in</button>
+                <button className="primary-btn btn-3d" type="submit">Sign in</button>
               </form>
             </div>
           </div>
         )}
 
+        <div key={activeView} className="view-stage">
         {activeView === "inventory" ? (
         <main id="stock" className="page-content stock-page">
           <section className="page-heading">
@@ -650,14 +751,19 @@ export default function App() {
                 </div>
               </article>
 
-              <article className="connection-panel">
+              <button
+                type="button"
+                className="connection-panel connection-panel-btn"
+                onClick={() => void checkApiHealth()}
+                title="Click to re-check API health"
+              >
                 <div className="connection-icon" aria-hidden="true">↗</div>
                 <div>
                   <p className="eyebrow">BACKEND</p>
                   <h3>{health ? "Connected" : healthError ? "Connection needed" : "Checking connection"}</h3>
-                  <p>{health ? "Health endpoint responded successfully." : healthError ?? "The API check is in progress."}</p>
+                  <p>{health ? "Health endpoint responded. Click to re-check." : healthError ?? "The API check is in progress."}</p>
                 </div>
-              </article>
+              </button>
             </aside>
           </section>
 
@@ -667,29 +773,29 @@ export default function App() {
                 <p className="eyebrow">WORKFLOWS</p>
                 <h2>Built around the work on the floor</h2>
               </div>
-              <span className="quiet-tag">IN THE ROADMAP</span>
+              <span className="quiet-tag">LIVE MODULES</span>
             </div>
             <div className="workflow-list">
-              <div className="workflow-item">
+              <button type="button" className="workflow-item" onClick={() => selectView("receiving")}>
                 <span className="workflow-number">01</span>
                 <span><strong>Receiving</strong><small>Record deliveries against an order</small></span>
-                <span className="workflow-arrow">↗</span>
-              </div>
-              <div className="workflow-item">
+                <span className="workflow-arrow" aria-hidden="true">↗</span>
+              </button>
+              <button type="button" className="workflow-item" onClick={() => selectView("transfers")}>
                 <span className="workflow-number">02</span>
-                <span><strong>Transfers</strong><small>Follow stock from dispatch to receipt</small></span>
-                <span className="workflow-arrow">↗</span>
-              </div>
-              <div className="workflow-item">
+                <span><strong>Transfers</strong><small>Draft, dispatch, receive &amp; challan</small></span>
+                <span className="workflow-arrow" aria-hidden="true">↗</span>
+              </button>
+              <button type="button" className="workflow-item" onClick={() => selectView("counts")}>
                 <span className="workflow-number">03</span>
                 <span><strong>Stock counts</strong><small>Review differences before adjustment</small></span>
-                <span className="workflow-arrow">↗</span>
-              </div>
-              <div className="workflow-item">
+                <span className="workflow-arrow" aria-hidden="true">↗</span>
+              </button>
+              <button type="button" className="workflow-item" onClick={() => selectView("imports")}>
                 <span className="workflow-number">04</span>
                 <span><strong>Data import</strong><small>Validate each row and report the outcome</small></span>
-                <span className="workflow-arrow">↗</span>
-              </div>
+                <span className="workflow-arrow" aria-hidden="true">↗</span>
+              </button>
             </div>
           </section>
 
@@ -713,6 +819,7 @@ export default function App() {
         ) : (
           <AdminPage />
         )}
+        </div>
 
         {selectedCardRow && (
           <StockCardModal
