@@ -276,7 +276,11 @@ export class HoldsService {
       ["administrator", "godown_in_charge", "store_manager"],
       "Expiring holds requires manager, godown, or admin permissions.",
     );
-    return expireDueHolds(this.prisma, actor.companyId, now);
+    const expired = await expireDueHolds(this.prisma, actor.companyId, now);
+    for (const hold of expired) {
+      await this.publishAllocationEvent(hold.companyId, hold.skuId, hold.siteId, "HOLD_EXPIRED");
+    }
+    return expired;
   }
 
   async listTailorAllocations(
