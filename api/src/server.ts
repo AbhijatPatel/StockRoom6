@@ -41,11 +41,14 @@ const transferDependencies =
   env.STAGING_DEMO === "true"
     ? await createStagingDemo(prisma)
     : (() => {
-        const dev = createDevelopmentTransferDependencies(prisma);
+        const dev =
+          env.NODE_ENV === "production"
+            ? undefined
+            : createDevelopmentTransferDependencies(prisma);
         return {
           prisma,
-          authContext: new JwtAuthContext(prisma, dev.authContext),
-          catalog: new PrismaCatalogService(prisma, dev.catalog),
+          authContext: new JwtAuthContext(prisma, dev?.authContext),
+          catalog: new PrismaCatalogService(prisma, dev?.catalog),
           stockEventPublisher,
         };
       })();
