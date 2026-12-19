@@ -443,6 +443,7 @@ export default function App() {
                       onClick={() => {
                         setLoginCompanyCode("KASHVI");
                         setLoginUsername(username);
+                        setLoginPassword("Kashvi@2026");
                         setLoginError(null);
                       }}
                     >
@@ -488,7 +489,7 @@ export default function App() {
                   </div>
                 </label>
                 <p className="search-help">
-                  Pick a role chip above to prefill `KASHVI` username. Admins can create additional staff accounts under Admin.
+                  Click any role chip above to prefill KASHVI demo credentials, or enter your own staff username and password.
                 </p>
                 <button className="primary-btn btn-3d" type="submit">Sign in</button>
               </form>
@@ -496,8 +497,43 @@ export default function App() {
           </div>
         )}
 
-        <div key={activeView} className="view-stage">
-        {activeView === "inventory" ? (
+        <div key={`${activeView}:${userSession?.id ?? "anon"}`} className="view-stage">
+        {activeView !== "inventory" && !userSession ? (
+          <main className="page-content">
+            <section className="panel auth-gate-panel">
+              <div className="auth-gate-header">
+                <img
+                  className="modal-brand-emblem"
+                  src="/stockroom-logo.png"
+                  alt="StockRoom logo"
+                />
+                <div>
+                  <p className="eyebrow">STAFF SIGN-IN REQUIRED</p>
+                  <h2>Sign in to access {activeView === "holds" ? "Holds & Tailor" : activeView === "ageing" ? "Ageing >90d" : activeView === "imports" ? "Data Import" : activeView.charAt(0).toUpperCase() + activeView.slice(1)}</h2>
+                </div>
+              </div>
+              <p className="heading-copy">
+                Company-scoped operations require an authenticated Kashvi staff session so every stock movement records the actor, role, and site access.
+              </p>
+              <div className="auth-gate-actions">
+                <button
+                  type="button"
+                  className="primary-btn btn-3d"
+                  onClick={() => setShowLoginModal(true)}
+                >
+                  Sign in as Staff / Admin
+                </button>
+                <button
+                  type="button"
+                  className="secondary-btn"
+                  onClick={() => selectView("inventory")}
+                >
+                  Back to Inventory
+                </button>
+              </div>
+            </section>
+          </main>
+        ) : activeView === "inventory" ? (
         <main id="stock" className="page-content stock-page">
           <section className="page-heading">
             <div>

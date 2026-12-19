@@ -137,8 +137,8 @@ npm run dev:web
 
 ## Live Deployment (Render)
 
-- **Web App:** [https://stockroom6-web.onrender.com](https://stockroom6-web.onrender.com)
-- **API Health Check:** [https://stockroom6-api.onrender.com/api/v1/health](https://stockroom6-api.onrender.com/api/v1/health) *(Free-tier instances may take ~20–30 seconds on initial cold start)*
+- **Web App:** [https://stockroom6-web-2qd8.onrender.com](https://stockroom6-web-2qd8.onrender.com)
+- **API Health Check:** [https://stockroom6-api-jdoq.onrender.com/api/v1/health](https://stockroom6-api-jdoq.onrender.com/api/v1/health) *(Free-tier instances may take ~20–30 seconds on initial cold start)*
 - **Reviewer Test Accounts (`seed-kashvi.ts`):**
   - Company Code: `KASHVI`
   - Default Seeded Password: `Kashvi@2026` *(override in environment via `SEED_DEFAULT_PASSWORD`)*
