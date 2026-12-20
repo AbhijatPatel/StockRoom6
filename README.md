@@ -25,7 +25,8 @@ StockRoom tracks apparel inventory across **seven sites** — five Indore stores
 | **Season Ageing (>90 Days)** | `/api/v1/ageing` tracks time since first receipt of `style+colour` anywhere in the company (excluding `OUTLET` sites), renders printable PDFs (`/api/v1/ageing/pdf`), and dispatches markdown transfers (`/api/v1/ageing/move-to-outlet`). |
 | **Data Loader (BullMQ + `xlsx`)** | `/api/v1/imports` parses `.xlsx`/CSV/JSON stock dumps, normalizes style codes, colours, sizes (`Free`, `XXL`, preserves numeric `38–44`), MRPs, and `dd-mm-yy` dates, skips blank-colour or negative-stock rows, guarantees file-hash + movement idempotency, and stores row-by-row reports. |
 | **Live Sync (Socket.IO)** | Authenticated JWT handshakes join company rooms (`company:<id>`) and emit post-commit `stock:changed` events so UI inventory views refresh automatically without page reload. |
-| **Web App (`web/` — React 18 + Vite)** | Views for Inventory (style pills, site grid, Stock Card / Sale / Adjustment modal), Receiving, Transfers & Store Requests, Counts, Holds & Tailor, Ageing >90d, Data Import, and Admin. |
+| **Sale-or-Return (SOR) Lehengas** | Consignment `OWNED` vs `SALE_OR_RETURN` PO receipts, separate `sor_lots` and immutable `sor_movements`, consignment sales tracking, supplier-wise returns, and 15 February return-due reports (`/api/v1/sor/*`). |
+| **Web App (`web/` — React 18 + Vite)** | Dedicated Login Page with role quick-select chips & Sign out, plus views for Inventory (style pills, site grid, Stock Card / Sale / Adjustment modal), Receiving, Transfers & Store Requests, Counts, Holds & Tailor, Ageing >90d, Sale-or-Return, Data Import, and Admin. |
 
 ---
 
@@ -156,7 +157,7 @@ npm test
 npm run build
 ```
 
-All 16 `api/test/` Vitest suites (`48` tests — unit tests + concurrent ledger, draft/dispatched/received transfers, auth/RBAC, multi-company schema uniqueness, receiving, blind counts, holds, ageing, BullMQ data loader idempotency, and Socket.IO tenant room isolation) and both workspace builds (`tsc` + `vite build`) run via CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)).
+All 17 `api/test/` Vitest suites (unit tests + concurrent ledger, draft/dispatched/received transfers, auth/RBAC, multi-company schema uniqueness, receiving, blind counts, holds, ageing, Sale-or-Return lehengas, BullMQ data loader idempotency, and Socket.IO tenant room isolation) and both workspace builds (`tsc` + `vite build`) run via CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)).
 
 ---
 

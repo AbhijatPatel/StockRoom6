@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import {
+  clearAuthSession,
   getAuthToken,
   getStoredUser,
   type StoredUserSession,
 } from "./api/client";
 import {
-  loginUser,
   searchProducts,
   type ProductStyle,
 } from "./api/modules";
@@ -17,6 +17,7 @@ import AgeingPage from "./components/AgeingPage";
 import CountsPage from "./components/CountsPage";
 import HoldsTailorPage from "./components/HoldsTailorPage";
 import ImportPage from "./components/ImportPage";
+import LoginPage from "./components/LoginPage";
 import ReceivingPage from "./components/ReceivingPage";
 import SorPage from "./components/SorPage";
 import StockCardModal from "./components/StockCardModal";
@@ -109,10 +110,39 @@ function isHealthState(value: unknown): value is HealthState {
   );
 }
 
+const VIEW_LABELS: Record<AppView, string> = {
+  inventory: "Inventory",
+  receiving: "Receiving",
+  transfers: "Transfers",
+  counts: "Counts",
+  holds: "Holds & Tailor",
+  ageing: "Ageing >90d",
+  sor: "Sale-or-Return",
+  imports: "Data Import",
+  admin: "Admin",
+};
+
+function formatRoleLabel(role: string): string {
+  return role
+    .split("_")
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ");
+}
+
+function userInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "SR";
+  if (parts.length === 1) return parts[0]!.slice(0, 2).toUpperCase();
+  return `${parts[0]![0] ?? ""}${parts[1]![0] ?? ""}`.toUpperCase();
+}
+
 export default function App() {
   const [activeView, setActiveView] = useState<AppView>("inventory");
-  const [userSession, setUserSession] = useState<StoredUserSession | null>(() => getStoredUser());
-  const [sessionReady, setSessionReady] = useState<boolean>(() => Boolean(getAuthToken()));
+  const [userSession, setUserSession] = useState<StoredUserSession | null>(() => {
+    return getAuthToken() ? getStoredUser() : null;
+  });
+  const [sessionChecking, setSessionChecking] = useState<boolean>(() => Boolean(getAuthToken()));
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   const [socketConnected, setSocketConnected] = useState(false);
@@ -166,6 +196,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    if (!userSession) return;
     let cancelled = false;
     void searchProducts("")
       .then((matches) => {
@@ -188,6 +219,10 @@ export default function App() {
   }, [userSession, loadStockForId]);
 
   useEffect(() => {
+    if (!userSession) {
+      setSocketConnected(false);
+      return;
+    }
     const disconnect = subscribeToStockUpdates(
       () => {
         if (searchedProductId) {
@@ -234,42 +269,49 @@ export default function App() {
   useEffect(() => {
     let active = true;
 
-    async function ensureWorkspaceSession() {
+    async function verifyExistingSession() {
       const existingToken = getAuthToken();
-      if (existingToken) {
-        try {
-          const meRes = await fetch(apiUrl("/api/v1/auth/me"), {
-            headers: { Authorization: `Bearer ${existingToken}` },
-          });
-          if (meRes.ok) {
-            if (active) setSessionReady(true);
-            return;
-          }
-        } catch {
-          // Fall through to fresh workspace session login
+      if (!existingToken) {
+        if (active) {
+          setUserSession(null);
+          setSessionChecking(false);
         }
+        return;
       }
 
       try {
-        const session = await loginUser({
-          companyCode: "KASHVI",
-          username: "admin",
-          password: String.fromCharCode(75, 97, 115, 104, 118, 105, 64, 50, 48, 50, 54),
+        const meRes = await fetch(apiUrl("/api/v1/auth/me"), {
+          headers: { Authorization: `Bearer ${existingToken}` },
         });
-        if (active) {
-          setUserSession(session.user);
+        if (!active) return;
+        if (!meRes.ok) {
+          clearAuthSession();
+          setUserSession(null);
         }
       } catch {
-        // Keep UI usable even if API is waking up
+        // Keep stored session when offline/waking up; user can retry or sign out
       } finally {
-        if (active) setSessionReady(true);
+        if (active) setSessionChecking(false);
       }
     }
 
-    void ensureWorkspaceSession();
+    void verifyExistingSession();
     return () => {
       active = false;
     };
+  }, []);
+
+  const handleSignOut = useCallback(() => {
+    clearAuthSession();
+    setUserSession(null);
+    setStockRows(null);
+    setSearchedProductId(null);
+    setCatalogueMatches([]);
+    setCatalogueQuery("");
+    setStockError(null);
+    setSelectedCardRow(null);
+    setActiveView("inventory");
+    setMobileNavOpen(false);
   }, []);
 
   useEffect(
@@ -293,6 +335,39 @@ export default function App() {
     setMobileNavOpen(false);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }, []);
+
+  if (sessionChecking) {
+    return (
+      <div className="session-loading-screen">
+        <div className="session-loading-card">
+          <img
+            src="/stockroom-logo.png"
+            alt="StockRoom"
+            className="session-loading-logo"
+          />
+          <p>Verifying your workspace session...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!userSession) {
+    return (
+      <LoginPage
+        apiOnline={Boolean(health)}
+        apiError={healthError}
+        onRetryHealth={() => void checkApiHealth()}
+        onAuthenticated={(user) => {
+          setStockRows(null);
+          setSearchedProductId(null);
+          setCatalogueMatches([]);
+          setStockError(null);
+          setActiveView("inventory");
+          setUserSession(user);
+        }}
+      />
+    );
+  }
 
   return (
     <div className="app-shell">
@@ -356,11 +431,20 @@ export default function App() {
         </nav>
 
         <div className="sidebar-footer">
-          <span className="avatar" aria-hidden="true">KA</span>
-          <span>
-            <strong>{userSession?.companyName ?? "Kashvi Apparel Retail"}</strong>
-            <small>7 sites · Indore · Open Workspace</small>
+          <span className="avatar" aria-hidden="true">{userInitials(userSession.name)}</span>
+          <span className="sidebar-user-meta">
+            <strong>{userSession.name}</strong>
+            <small>{formatRoleLabel(userSession.role)}</small>
           </span>
+          <button
+            type="button"
+            className="signout-btn"
+            onClick={handleSignOut}
+            title="Sign out"
+            aria-label="Sign out"
+          >
+            Out
+          </button>
         </div>
       </aside>
 
@@ -377,9 +461,9 @@ export default function App() {
               ☰
             </button>
             <div className="breadcrumb">
-              <span>{userSession?.companyName ?? "Kashvi Apparel Retail"}</span>
+              <span>{userSession.companyName}</span>
               <span className="breadcrumb-slash">/</span>
-              <strong>{activeView}</strong>
+              <strong>{VIEW_LABELS[activeView]}</strong>
             </div>
           </div>
           <div className="topbar-statuses">
@@ -398,16 +482,8 @@ export default function App() {
           </div>
         </header>
 
-        <div key={`${activeView}:${userSession?.id ?? "boot"}`} className="view-stage">
-        {!sessionReady && activeView !== "inventory" ? (
-          <main className="page-content">
-            <section className="panel auth-gate-panel">
-              <p className="eyebrow">KASHVI WORKSPACE</p>
-              <h3>Connecting to StockRoom API...</h3>
-              <p className="heading-copy">Loading live site and catalogue data.</p>
-            </section>
-          </main>
-        ) : activeView === "inventory" ? (
+        <div key={`${activeView}:${userSession.id}`} className="view-stage">
+        {activeView === "inventory" ? (
         <main id="stock" className="page-content stock-page">
           <section className="page-heading">
             <div>
