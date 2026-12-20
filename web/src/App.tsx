@@ -166,8 +166,26 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    void searchProducts("").then(setCatalogueMatches).catch(() => {});
-  }, [userSession]);
+    let cancelled = false;
+    void searchProducts("")
+      .then((matches) => {
+        if (cancelled) return;
+        setCatalogueMatches(matches);
+        if (matches.length > 0) {
+          const preferred =
+            (demoProductId && matches.find((m) => m.id === demoProductId)) ||
+            matches[0];
+          if (preferred && !searchedProductId) {
+            setProductId(preferred.id);
+            void loadStockForId(preferred.id);
+          }
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [userSession, loadStockForId]);
 
   useEffect(() => {
     const disconnect = subscribeToStockUpdates(
@@ -337,11 +355,6 @@ export default function App() {
           ))}
         </nav>
 
-        <div className="sidebar-note">
-          <span className="note-rule" />
-          <p>Every piece accounted for, wherever it sits.</p>
-        </div>
-
         <div className="sidebar-footer">
           <span className="avatar" aria-hidden="true">KA</span>
           <span>
@@ -401,15 +414,9 @@ export default function App() {
               <p className="eyebrow">KASHVI APPAREL RETAIL / INVENTORY</p>
               <h1>Stock, by colour, size and site.</h1>
               <p className="heading-copy">
-                Search a style ID to compare pieces on hand, in transit, held
-                or at the tailor across your sites.
+                Search a style to compare pieces on hand, in transit, held
+                or at the tailor across all seven sites.
               </p>
-            </div>
-            <div className="release-stamp">
-              <span className="stamp-top">STOCK VIEW</span>
-              <span className="stamp-bottom">PHASE 01</span>
-              <span className="stamp-line" />
-              <span className="stamp-caption">READ ONLY</span>
             </div>
           </section>
 
@@ -418,31 +425,21 @@ export default function App() {
               <div className="summary-label">SKU VARIANTS</div>
               <div className="summary-value">{stockRows ? variantCount : "—"}</div>
               <div className="summary-foot">
-                {stockRows ? "In this style" : "Search a style to begin"}
+                {stockRows ? "In this style" : "Loading style"}
               </div>
             </article>
             <article className="summary-card">
               <div className="summary-label">AVAILABLE UNITS</div>
               <div className="summary-value">{stockRows ? availableTotal : "—"}</div>
               <div className="summary-foot">
-                {stockRows ? "Across listed sites" : "Not loaded"}
+                {stockRows ? "Across listed sites" : "Loading stock"}
               </div>
             </article>
             <article className="summary-card">
               <div className="summary-label">SITES SHOWN</div>
               <div className="summary-value">{stockRows ? siteGroups.length : "—"}</div>
               <div className="summary-foot">
-                {stockRows ? "Sites with a stock record" : "Not loaded"}
-              </div>
-            </article>
-            <article className="summary-card summary-card-accent">
-              <div className="summary-label">SERVICE CHECK</div>
-              <div className="service-copy">
-                <span className={`status-dot ${health ? "dot-online" : healthError ? "dot-offline" : ""}`} />
-                <strong>{health ? "Responding" : healthError ? "Not reachable" : "Checking"}</strong>
-              </div>
-              <div className="summary-foot">
-                {health ? health.service : healthError ?? "Waiting for API response"}
+                {stockRows ? "Sites with a stock record" : "Loading sites"}
               </div>
             </article>
           </section>
@@ -452,9 +449,8 @@ export default function App() {
               <div className="panel-heading">
                 <div>
                   <p className="eyebrow">STOCK POSITION</p>
-                  <h2>Search by product ID</h2>
+                  <h2>Select a style</h2>
                 </div>
-                <span className="quiet-tag">READ-ONLY STOCK</span>
               </div>
 
               <form className="stock-search" onSubmit={(event) => void searchStock(event)}>
@@ -477,7 +473,7 @@ export default function App() {
                       <button
                         key={style.id}
                         type="button"
-                        className="secondary-btn"
+                        className={`secondary-btn ${searchedProductId === style.id ? "is-active" : ""}`}
                         onClick={() => {
                           setProductId(style.id);
                           void loadStockForId(style.id);
@@ -489,22 +485,8 @@ export default function App() {
                   </div>
                 )}
 
-                <label htmlFor="product-id">Product ID (UUID)</label>
-                <div className="stock-search-controls">
-                  <input
-                    id="product-id"
-                    autoComplete="off"
-                    inputMode="text"
-                    placeholder="Enter the style's product ID"
-                    value={productId}
-                    onChange={(event) => setProductId(event.target.value)}
-                  />
-                  <button type="submit" disabled={stockLoading}>
-                    {stockLoading ? "Searching..." : "Search stock"}
-                  </button>
-                </div>
                 <p className="search-help">
-                  Click any style pill above or enter a product UUID. Click a size cell below to open its Stock Card, Daily Sale, or Manual Adjustment.
+                  Click any style above to view size-wise stock across sites. Click a size cell below to open its Stock Card, Daily Sale, or Manual Adjustment.
                 </p>
               </form>
 
@@ -632,36 +614,6 @@ export default function App() {
                 </section>
               )}
             </article>
-
-            <aside className="side-panels">
-              <article className="panel rule-panel">
-                <p className="eyebrow">THE LEDGER RULE</p>
-                <div className="rule-mark" aria-hidden="true">“</div>
-                <h2>Stock is recorded, never overwritten.</h2>
-                <p>
-                  Each change should leave a dated trail with its reason and
-                  the person who made it.
-                </p>
-                <div className="rule-footer">
-                  <span className="rule-line" />
-                  CORE PRINCIPLE
-                </div>
-              </article>
-
-              <button
-                type="button"
-                className="connection-panel connection-panel-btn"
-                onClick={() => void checkApiHealth()}
-                title="Click to re-check API health"
-              >
-                <div className="connection-icon" aria-hidden="true">↗</div>
-                <div>
-                  <p className="eyebrow">BACKEND</p>
-                  <h3>{health ? "Connected" : healthError ? "Connection needed" : "Checking connection"}</h3>
-                  <p>{health ? "Health endpoint responded. Click to re-check." : healthError ?? "The API check is in progress."}</p>
-                </div>
-              </button>
-            </aside>
           </section>
 
           <section className="workflow-section">
@@ -697,8 +649,8 @@ export default function App() {
           </section>
 
           <footer className="page-footer">
-            <span>StockRoom <span className="footer-separator">/</span> Inventory Core</span>
-            <span>{stockRows ? "Company-scoped view · Read only" : demoProductId ? "Staging preview" : "Local development preview"}</span>
+            <span>StockRoom <span className="footer-separator">/</span> Kashvi Apparel Retail</span>
+            <span>Immutable Ledger · 7 Sites</span>
           </footer>
         </main>
         ) : activeView === "receiving" ? (
