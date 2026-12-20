@@ -27,12 +27,40 @@ const SET_RATIO = [
 ] as const;
 
 const INDORE_SITES = [
-  { code: "S1", label: "MG Road", x: 18, y: 24 },
-  { code: "S2", label: "Vijay Nagar", x: 82, y: 22 },
-  { code: "S3", label: "Sapna Sangeeta", x: 16, y: 76 },
-  { code: "S4", label: "Rajwada", x: 50, y: 86 },
-  { code: "S5", label: "Treasure Island", x: 84, y: 74 },
-  { code: "OUT", label: "Dewas Naka", x: 50, y: 12 },
+  { code: "S1", label: "MG Road", x: 18, y: 24, role: "Flagship Store", note: "Transfers, holds & daily POS sales" },
+  { code: "S2", label: "Vijay Nagar", x: 82, y: 22, role: "Retail Store", note: "High-turnover ethnic & casual wear" },
+  { code: "S3", label: "Sapna Sangeeta", x: 16, y: 76, role: "Retail Store", note: "Blind rack counts & tailor alterations" },
+  { code: "S4", label: "Rajwada", x: 50, y: 86, role: "Heritage Store", note: "Bridal & Sale-or-Return lehenga display" },
+  { code: "S5", label: "Treasure Island", x: 84, y: 74, role: "Mall Store", note: "Real-time size visibility & replenishment" },
+  { code: "OUT", label: "Dewas Naka", x: 50, y: 12, role: "Markdown Outlet", note: "Receives stock aged >90 days from stores" },
+] as const;
+
+const HUB_INFO = {
+  code: "GDN",
+  label: "Palda Godown",
+  role: "Central Hub",
+  note: "PO receiving, 1-2-2-2-1 set expansion & challan dispatches",
+} as const;
+
+const CLIENT_RULES = [
+  {
+    code: "L1",
+    title: "Immutable Movement Ledger",
+    summary: "Signed, append-only rows — stock is never overwritten.",
+    proof: "PostgreSQL trigger blocks UPDATE / DELETE",
+  },
+  {
+    code: "H3",
+    title: "Holds & Tailor Protection",
+    summary: "3-day customer holds & alterations stay excluded.",
+    proof: "available = on_hand − on_hold − at_tailor",
+  },
+  {
+    code: "SR",
+    title: "Sale-or-Return Lehengas",
+    summary: "Consignment stock kept apart in every report.",
+    proof: "Supplier return-due report · 15 Feb deadline",
+  },
 ] as const;
 
 const PULSE_ITEMS = [
@@ -58,7 +86,15 @@ export default function LoginPage({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<"network" | "ratio" | "ledger">("network");
+  const [selectedSiteCode, setSelectedSiteCode] = useState<string>("GDN");
+  const [setCount, setSetCount] = useState<number>(2);
+  const [selectedRule, setSelectedRule] = useState<string>("L1");
   const [tilt, setTilt] = useState({ rx: 0, ry: 0, gx: 50, gy: 50 });
+
+  const selectedSiteInfo =
+    selectedSiteCode === "GDN"
+      ? HUB_INFO
+      : INDORE_SITES.find((s) => s.code === selectedSiteCode) ?? HUB_INFO;
 
   const activePreset = ROLE_PRESETS.find((p) => p.username === username);
 
@@ -181,89 +217,138 @@ export default function LoginPage({
             </div>
 
             {activeTab === "network" && (
-              <div className="login-network-stage" aria-label="Kashvi 7-site Indore hub network">
-                <svg className="login-network-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-                  {INDORE_SITES.map((site) => (
-                    <line
-                      key={site.code}
-                      x1="50"
-                      y1="50"
-                      x2={site.x}
-                      y2={site.y}
-                      className={site.code === "OUT" ? "login-route login-route-gold" : "login-route"}
-                    />
-                  ))}
-                </svg>
+              <div className="login-network-wrap">
+                <div className="login-network-stage" aria-label="Kashvi 7-site Indore hub network">
+                  <svg className="login-network-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+                    {INDORE_SITES.map((site) => {
+                      const isHot = selectedSiteCode === site.code || selectedSiteCode === "GDN";
+                      return (
+                        <g key={site.code}>
+                          <line
+                            x1="50"
+                            y1="50"
+                            x2={site.x}
+                            y2={site.y}
+                            className={`login-route ${site.code === "OUT" ? "login-route-gold" : ""} ${isHot ? "is-hot" : ""}`}
+                          />
+                          {isHot && (
+                            <circle r="1.4" fill={site.code === "OUT" ? "#f6dfaf" : "#9ce0bf"}>
+                              <animateMotion
+                                dur={site.code === "OUT" ? "2.4s" : "3.1s"}
+                                repeatCount="indefinite"
+                                path={`M 50 50 L ${site.x} ${site.y}`}
+                              />
+                            </circle>
+                          )}
+                        </g>
+                      );
+                    })}
+                  </svg>
 
-                <div className="login-hub-node">
-                  <span className="login-hub-ping" aria-hidden="true" />
-                  <strong>GDN</strong>
-                  <small>Palda</small>
-                </div>
-
-                {INDORE_SITES.map((site) => (
-                  <div
-                    key={site.code}
-                    className={`login-site-node ${site.code === "OUT" ? "is-outlet" : ""}`}
-                    style={{ left: `${site.x}%`, top: `${site.y}%` }}
+                  <button
+                    type="button"
+                    className={`login-hub-node ${selectedSiteCode === "GDN" ? "is-selected" : ""}`}
+                    onClick={() => setSelectedSiteCode("GDN")}
+                    onMouseEnter={() => setSelectedSiteCode("GDN")}
                   >
-                    <strong>{site.code}</strong>
-                    <span>{site.label}</span>
+                    <span className="login-hub-ping" aria-hidden="true" />
+                    <strong>GDN</strong>
+                    <small>Palda</small>
+                  </button>
+
+                  {INDORE_SITES.map((site) => (
+                    <button
+                      type="button"
+                      key={site.code}
+                      className={`login-site-node ${site.code === "OUT" ? "is-outlet" : ""} ${selectedSiteCode === site.code ? "is-selected" : ""}`}
+                      style={{ left: `${site.x}%`, top: `${site.y}%` }}
+                      onClick={() => setSelectedSiteCode(site.code)}
+                      onMouseEnter={() => setSelectedSiteCode(site.code)}
+                    >
+                      <strong>{site.code}</strong>
+                      <span>{site.label}</span>
+                    </button>
+                  ))}
+                </div>
+                <div className="login-site-detail">
+                  <span className="login-detail-code">{selectedSiteInfo.code}</span>
+                  <div className="login-detail-copy">
+                    <strong>{selectedSiteInfo.label} · {selectedSiteInfo.role}</strong>
+                    <small>{selectedSiteInfo.note}</small>
                   </div>
-                ))}
+                </div>
               </div>
             )}
 
             {activeTab === "ratio" && (
               <div className="login-ratio-stage">
                 <div className="login-ratio-head">
-                  <span>Standard 8-Piece Kurti Set</span>
-                  <span className="login-ratio-badge">1-2-2-2-1</span>
+                  <div>
+                    <strong>Standard Kurti Set</strong>
+                    <small className="login-ratio-sub">{setCount * 8} total pieces across 5 sizes</small>
+                  </div>
+                  <div className="login-stepper" aria-label="Number of sets">
+                    <button
+                      type="button"
+                      onClick={() => setSetCount((c) => Math.max(1, c - 1))}
+                      aria-label="Decrease sets"
+                    >
+                      −
+                    </button>
+                    <span>{setCount} {setCount === 1 ? "set" : "sets"}</span>
+                    <button
+                      type="button"
+                      onClick={() => setSetCount((c) => Math.min(12, c + 1))}
+                      aria-label="Increase sets"
+                    >
+                      +
+                    </button>
+                  </div>
                 </div>
                 <div className="login-ratio-bars">
-                  {SET_RATIO.map((entry) => (
-                    <div key={entry.size} className="login-ratio-col">
-                      <div className="login-ratio-track">
-                        <div
-                          className="login-ratio-fill"
-                          style={{ height: `${entry.qty * 44}%` }}
-                        >
-                          <span>{entry.qty}</span>
+                  {SET_RATIO.map((entry) => {
+                    const totalQty = entry.qty * setCount;
+                    return (
+                      <div key={entry.size} className="login-ratio-col">
+                        <div className="login-ratio-track">
+                          <div
+                            className="login-ratio-fill"
+                            style={{ height: `${entry.qty === 2 ? 92 : 52}%` }}
+                          >
+                            <span>{totalQty}</span>
+                          </div>
                         </div>
+                        <small>{entry.size}</small>
                       </div>
-                      <small>{entry.size}</small>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
                 <p className="login-ratio-foot">
-                  Complete sets expand automatically on PO receipt &amp; transfer dispatch. Broken sets are blocked from intact transfer.
+                  Ratio <strong>1-2-2-2-1</strong> expands automatically on PO receipt &amp; intact dispatch. Broken sets are blocked.
                 </p>
               </div>
             )}
 
             {activeTab === "ledger" && (
               <div className="login-rules-stage">
-                <div className="login-rule-item">
-                  <span className="login-rule-code">L1</span>
-                  <div>
-                    <strong>Immutable Movement Ledger</strong>
-                    <small>Signed, append-only rows — stock is never overwritten.</small>
-                  </div>
-                </div>
-                <div className="login-rule-item">
-                  <span className="login-rule-code">H3</span>
-                  <div>
-                    <strong>Holds &amp; Tailor Protection</strong>
-                    <small>3-day customer holds &amp; alterations stay excluded from available stock.</small>
-                  </div>
-                </div>
-                <div className="login-rule-item">
-                  <span className="login-rule-code">SR</span>
-                  <div>
-                    <strong>Sale-or-Return Lehengas</strong>
-                    <small>Consignment lots tracked apart with 15 Feb return-due reports.</small>
-                  </div>
-                </div>
+                {CLIENT_RULES.map((rule) => {
+                  const isOpen = selectedRule === rule.code;
+                  return (
+                    <button
+                      key={rule.code}
+                      type="button"
+                      className={`login-rule-item ${isOpen ? "is-open" : ""}`}
+                      onClick={() => setSelectedRule(rule.code)}
+                    >
+                      <span className="login-rule-code">{rule.code}</span>
+                      <div className="login-rule-body">
+                        <strong>{rule.title}</strong>
+                        <small>{rule.summary}</small>
+                        {isOpen && <span className="login-rule-proof">{rule.proof}</span>}
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
             )}
           </div>

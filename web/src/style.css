@@ -2923,15 +2923,179 @@ button.workflow-item:hover .workflow-arrow {
   box-shadow: inset 0 0 0 1px rgba(235, 208, 157, 0.28);
 }
 
+.login-network-wrap {
+  display: grid;
+  gap: 10px;
+}
+
 .login-network-stage {
   position: relative;
-  height: 214px;
+  height: 186px;
   border-radius: 12px;
   background:
-    radial-gradient(circle at 50% 50%, rgba(72, 148, 116, 0.18), transparent 62%),
+    radial-gradient(circle at 50% 50%, rgba(72, 148, 116, 0.2), transparent 64%),
     rgba(255, 255, 255, 0.025);
   border: 1px solid rgba(255, 255, 255, 0.08);
   overflow: hidden;
+}
+
+.login-site-detail {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.055);
+  border: 1px solid rgba(235, 208, 157, 0.22);
+}
+
+.login-detail-code {
+  display: grid;
+  min-width: 40px;
+  height: 28px;
+  place-items: center;
+  border-radius: 7px;
+  background: rgba(235, 208, 157, 0.18);
+  color: #f6dfaf;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.login-detail-copy strong {
+  display: block;
+  color: #ffffff;
+  font-size: 11.5px;
+}
+
+.login-detail-copy small {
+  display: block;
+  color: rgba(246, 244, 238, 0.72);
+  font-size: 10.5px;
+}
+
+.login-route.is-hot {
+  stroke-width: 1.05;
+  opacity: 1;
+}
+
+.login-hub-node,
+.login-site-node {
+  cursor: pointer;
+  font-family: inherit;
+  transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.login-site-node:hover,
+.login-site-node.is-selected {
+  border-color: #ebd09d;
+  box-shadow: 0 0 0 3px rgba(235, 208, 157, 0.2), 0 8px 18px rgba(0, 0, 0, 0.34);
+  transform: translate(-50%, -50%) scale(1.06);
+}
+
+.login-hub-node.is-selected {
+  box-shadow: 0 0 0 8px rgba(235, 208, 157, 0.14), 0 10px 24px rgba(0, 0, 0, 0.38);
+}
+
+.login-ratio-stage {
+  height: 242px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.login-ratio-sub {
+  display: block;
+  margin-top: 2px;
+  color: rgba(246, 244, 238, 0.65);
+  font-size: 10.5px;
+  font-weight: 400;
+}
+
+.login-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(235, 208, 157, 0.28);
+}
+
+.login-stepper button {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(235, 208, 157, 0.22);
+  color: #f6dfaf;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.login-stepper button:hover {
+  background: rgba(235, 208, 157, 0.36);
+}
+
+.login-stepper span {
+  min-width: 48px;
+  text-align: center;
+  color: #ffffff;
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.login-ratio-fill:hover {
+  filter: brightness(1.08);
+}
+
+.login-rules-stage {
+  height: 242px;
+  display: grid;
+  align-content: center;
+  gap: 8px;
+}
+
+button.login-rule-item {
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+  font-family: inherit;
+  transition: border-color 0.15s ease, background 0.15s ease, transform 0.15s ease;
+}
+
+button.login-rule-item:hover {
+  background: rgba(255, 255, 255, 0.075);
+}
+
+button.login-rule-item.is-open {
+  border-color: rgba(235, 208, 157, 0.55);
+  background: rgba(235, 208, 157, 0.09);
+}
+
+.login-rule-body {
+  min-width: 0;
+}
+
+.login-rule-proof {
+  display: inline-block;
+  margin-top: 5px;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: rgba(235, 208, 157, 0.16);
+  color: #f6dfaf;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  letter-spacing: 0.03em;
 }
 
 .login-network-lines {
