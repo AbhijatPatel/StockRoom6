@@ -402,31 +402,52 @@ export default function App() {
           </span>
         </a>
 
-        <div className="workspace-label">WORKSPACE</div>
         <nav className="primary-nav" aria-label="Main navigation">
           {(
             [
-              ["inventory", "▦", "Inventory"],
-              ["receiving", "↙", "Receiving"],
-              ["transfers", "⇄", "Transfers"],
-              ["counts", "☷", "Counts"],
-              ["holds", "⚑", "Holds & Tailor"],
-              ["ageing", "◔", "Ageing >90d"],
-              ["sor", "↺", "Sale-or-Return"],
-              ["imports", "⇪", "Data Import"],
-              ["admin", "⚙", "Admin"],
+              {
+                heading: "OPERATIONS",
+                items: [
+                  ["inventory", "▦", "Inventory"],
+                  ["receiving", "↙", "Receiving"],
+                  ["transfers", "⇄", "Transfers"],
+                  ["counts", "☷", "Counts"],
+                  ["holds", "⚑", "Holds & Tailor"],
+                ],
+              },
+              {
+                heading: "CONSIGNMENT & REPORTS",
+                items: [
+                  ["ageing", "◔", "Ageing >90d"],
+                  ["sor", "↺", "Sale-or-Return"],
+                ],
+              },
+              {
+                heading: "SYSTEM",
+                items: [
+                  ["imports", "⇪", "Data Import"],
+                  ["admin", "⚙", "Admin"],
+                ],
+              },
             ] as const
-          ).map(([view, icon, label]) => (
-            <button
-              key={view}
-              className={`nav-item ${activeView === view ? "active" : ""}`}
-              type="button"
-              onClick={() => selectView(view)}
-              aria-current={activeView === view ? "page" : undefined}
-            >
-              <span className="nav-icon" aria-hidden="true">{icon}</span>
-              {label}
-            </button>
+          ).map((group) => (
+            <div key={group.heading} className="nav-group">
+              <div className="workspace-label">{group.heading}</div>
+              <div className="nav-group-items">
+                {group.items.map(([view, icon, label]) => (
+                  <button
+                    key={view}
+                    className={`nav-item ${activeView === view ? "active" : ""}`}
+                    type="button"
+                    onClick={() => selectView(view)}
+                    aria-current={activeView === view ? "page" : undefined}
+                  >
+                    <span className="nav-icon" aria-hidden="true">{icon}</span>
+                    <span className="nav-label">{label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
           ))}
         </nav>
 

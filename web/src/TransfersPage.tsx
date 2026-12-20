@@ -184,14 +184,6 @@ export default function TransfersPage() {
             generates the delivery challan PDF.
           </p>
         </div>
-        <div className="release-stamp">
-          <span className="stamp-top">TRANSFER</span>
-          <span className="stamp-bottom">
-            {tab === "dispatch" ? "DISPATCH" : tab === "receive" ? "RECEIVE" : "REQUESTS"}
-          </span>
-          <span className="stamp-line" />
-          <span className="stamp-caption">LEDGER POSTED</span>
-        </div>
       </section>
 
       <datalist id="transfer-site-options">
