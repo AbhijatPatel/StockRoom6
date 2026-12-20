@@ -10,68 +10,52 @@ interface LoginPageProps {
 }
 
 const ROLE_PRESETS = [
-  { label: "Admin", username: "admin", desc: "Full access · All 7 sites" },
-  { label: "Godown", username: "godown", desc: "Palda Godown & dispatches" },
-  { label: "Merch", username: "merch", desc: "Catalogue, POs & ageing" },
-  { label: "Mgr S1", username: "mgr_s1", desc: "MG Road store manager" },
-  { label: "Staff S1", username: "staff_s1", desc: "MG Road floor staff" },
-  { label: "Viewer", username: "viewer", desc: "Read-only audit view" },
+  { label: "Admin", username: "admin", tag: "All 7 Sites", desc: "Full control across Godown, 5 Stores & Outlet" },
+  { label: "Godown", username: "godown", tag: "Palda GDN", desc: "PO receiving, set expansion & dispatches" },
+  { label: "Merch", username: "merch", tag: "Catalogue", desc: "Styles, POs, ageing >90d & SOR reports" },
+  { label: "Mgr S1", username: "mgr_s1", tag: "MG Road", desc: "Store approvals, holds & blind counts" },
+  { label: "Staff S1", username: "staff_s1", tag: "Floor POS", desc: "Daily sales, holds & rack counts" },
+  { label: "Viewer", username: "viewer", tag: "Read-Only", desc: "Audit & stock position visibility" },
 ] as const;
 
-const SET_RATIO = [
-  { size: "S", qty: 1 },
-  { size: "M", qty: 2 },
-  { size: "L", qty: 2 },
-  { size: "XL", qty: 2 },
-  { size: "XXL", qty: 1 },
-] as const;
-
-const INDORE_SITES = [
-  { code: "S1", label: "MG Road", x: 18, y: 24, role: "Flagship Store", note: "Transfers, holds & daily POS sales" },
-  { code: "S2", label: "Vijay Nagar", x: 82, y: 22, role: "Retail Store", note: "High-turnover ethnic & casual wear" },
-  { code: "S3", label: "Sapna Sangeeta", x: 16, y: 76, role: "Retail Store", note: "Blind rack counts & tailor alterations" },
-  { code: "S4", label: "Rajwada", x: 50, y: 86, role: "Heritage Store", note: "Bridal & Sale-or-Return lehenga display" },
-  { code: "S5", label: "Treasure Island", x: 84, y: 74, role: "Mall Store", note: "Real-time size visibility & replenishment" },
-  { code: "OUT", label: "Dewas Naka", x: 50, y: 12, role: "Markdown Outlet", note: "Receives stock aged >90 days from stores" },
-] as const;
-
-const HUB_INFO = {
-  code: "GDN",
-  label: "Palda Godown",
-  role: "Central Hub",
-  note: "PO receiving, 1-2-2-2-1 set expansion & challan dispatches",
-} as const;
-
-const CLIENT_RULES = [
+const PREVIEW_STYLES = [
   {
-    code: "L1",
-    title: "Immutable Movement Ledger",
-    summary: "Signed, append-only rows — stock is never overwritten.",
-    proof: "PostgreSQL trigger blocks UPDATE / DELETE",
+    code: "KR-1042",
+    name: "Maroon Zari Anarkali Set",
+    tag: "OWNED · 1-2-2-2-1 SET",
+    mrp: "₹2,499",
+    sites: [
+      { code: "GDN", name: "Palda", sizes: { S: 4, M: 8, L: 8, XL: 8, XXL: 4 }, status: "Hub" },
+      { code: "S1", name: "MG Road", sizes: { S: 1, M: 2, L: 2, XL: 1, XXL: 1 }, status: "2 Held" },
+      { code: "S2", name: "Vijay Nagar", sizes: { S: 1, M: 2, L: 1, XL: 2, XXL: 0 }, status: "In Transit +2" },
+      { code: "OUT", name: "Dewas Naka", sizes: { S: 0, M: 1, L: 1, XL: 0, XXL: 1 }, status: ">90d Markdown" },
+    ],
+    ledger: [
+      { time: "10:14", badge: "GRN", text: "Palda GDN received 4 intact sets (+32 pcs)" },
+      { time: "11:02", badge: "TRF", text: "Dispatched 1 set to S1 · Challan #CH-041" },
+      { time: "14:28", badge: "HOLD", text: "S1 reserved M × 1 for customer (3-day lock)" },
+    ],
   },
   {
-    code: "H3",
-    title: "Holds & Tailor Protection",
-    summary: "3-day customer holds & alterations stay excluded.",
-    proof: "available = on_hand − on_hold − at_tailor",
-  },
-  {
-    code: "SR",
-    title: "Sale-or-Return Lehengas",
-    summary: "Consignment stock kept apart in every report.",
-    proof: "Supplier return-due report · 15 Feb deadline",
+    code: "SOR-208",
+    name: "Bridal Crimson Lehenga",
+    tag: "SALE-OR-RETURN · DUE 15 FEB",
+    mrp: "₹18,500",
+    sites: [
+      { code: "GDN", name: "Palda", sizes: { S: 1, M: 2, L: 2, XL: 1, XXL: 0 }, status: "Consignment" },
+      { code: "S1", name: "MG Road", sizes: { S: 0, M: 1, L: 2, XL: 1, XXL: 0 }, status: "1 Sold" },
+      { code: "S4", name: "Rajwada", sizes: { S: 1, M: 1, L: 1, XL: 1, XXL: 0 }, status: "Display" },
+      { code: "OUT", name: "Dewas Naka", sizes: { S: 0, M: 0, L: 0, XL: 0, XXL: 0 }, status: "Excluded" },
+    ],
+    ledger: [
+      { time: "09:40", badge: "SOR", text: "Jaipur Bridal Loom lot logged apart from owned stock" },
+      { time: "13:15", badge: "SALE", text: "S1 recorded 1 consignment sale (payable)" },
+      { time: "16:05", badge: "DUE", text: "Unsold balance due back by 15 Feb" },
+    ],
   },
 ] as const;
 
-const PULSE_ITEMS = [
-  "Palda Godown · Central Hub",
-  "5 Indore Retail Stores · S1–S5",
-  "Dewas Naka Outlet · >90d Markdown",
-  "Standard Set Ratio · 1-2-2-2-1 (8 pcs)",
-  "Customer Hold Window · 3 Days",
-  "Sale-or-Return Lehengas · Due 15 Feb",
-  "Immutable Ledger · Zero Overwrites",
-] as const;
+const SIZES = ["S", "M", "L", "XL", "XXL"] as const;
 
 export default function LoginPage({
   apiOnline,
@@ -85,29 +69,26 @@ export default function LoginPage({
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<"network" | "ratio" | "ledger">("network");
-  const [selectedSiteCode, setSelectedSiteCode] = useState<string>("GDN");
-  const [setCount, setSetCount] = useState<number>(2);
-  const [selectedRule, setSelectedRule] = useState<string>("L1");
+  const [styleIdx, setStyleIdx] = useState(0);
+  const [activeSize, setActiveSize] = useState<(typeof SIZES)[number]>("M");
   const [tilt, setTilt] = useState({ rx: 0, ry: 0, gx: 50, gy: 50 });
 
-  const selectedSiteInfo =
-    selectedSiteCode === "GDN"
-      ? HUB_INFO
-      : INDORE_SITES.find((s) => s.code === selectedSiteCode) ?? HUB_INFO;
-
   const activePreset = ROLE_PRESETS.find((p) => p.username === username);
+  const preview = PREVIEW_STYLES[styleIdx] ?? PREVIEW_STYLES[0];
 
-  function handleShowcaseMove(event: MouseEvent<HTMLDivElement>) {
+  function handleBoardMove(event: MouseEvent<HTMLDivElement>) {
     const rect = event.currentTarget.getBoundingClientRect();
     const nx = (event.clientX - rect.left) / rect.width;
     const ny = (event.clientY - rect.top) / rect.height;
-    const px = nx - 0.5;
-    const py = ny - 0.5;
-    setTilt({ rx: -py * 4.5, ry: px * 5.5, gx: nx * 100, gy: ny * 100 });
+    setTilt({
+      rx: -(ny - 0.5) * 4,
+      ry: (nx - 0.5) * 5,
+      gx: nx * 100,
+      gy: ny * 100,
+    });
   }
 
-  function resetTilt() {
+  function resetBoard() {
     setTilt({ rx: 0, ry: 0, gx: 50, gy: 50 });
   }
 
@@ -140,385 +121,265 @@ export default function LoginPage({
   }
 
   return (
-    <div className="login-shell">
-      <section className="login-brand-panel" aria-label="Kashvi Apparel Retail overview">
-        <div className="login-brand-glow" aria-hidden="true" />
-        <div className="login-orb login-orb-a" aria-hidden="true" />
-        <div className="login-orb login-orb-b" aria-hidden="true" />
+    <div className="lx-shell">
+      <div className="lx-bg-mesh" aria-hidden="true" />
+      <div className="lx-bg-aura lx-aura-1" aria-hidden="true" />
+      <div className="lx-bg-aura lx-aura-2" aria-hidden="true" />
 
-        <div className="login-brand-inner">
-          <div className="login-lockup">
-            <div className="login-lockup-emblem-wrap">
-              <img
-                src="/stockroom-logo.png"
-                alt="StockRoom emblem"
-                className="login-lockup-emblem"
-              />
-            </div>
-            <div className="login-lockup-text">
-              <strong>StockRoom</strong>
-              <span>KASHVI APPAREL · INDORE</span>
-            </div>
+      <header className="lx-topbar">
+        <div className="lx-brand">
+          <div className="lx-emblem-ring">
+            <img src="/stockroom-logo.png" alt="StockRoom" className="lx-emblem" />
           </div>
+          <div>
+            <strong>StockRoom</strong>
+            <span>KASHVI APPAREL RETAIL · INDORE</span>
+          </div>
+        </div>
 
-          <div className="login-hero-copy">
-            <p className="login-eyebrow">
-              <span className="login-eyebrow-dot" aria-hidden="true" />
-              MULTI-SITE INVENTORY CORE
-            </p>
+        <div className="lx-topbar-right">
+          <span className="lx-pill-gold">7 SITES · RELEASE 1.0</span>
+          <span className={`lx-api-pill ${apiOnline ? "is-online" : apiError ? "is-offline" : "is-checking"}`}>
+            <span className="lx-dot" />
+            {apiOnline ? "API Online" : apiError ? "API Waking" : "Connecting"}
+          </span>
+        </div>
+      </header>
+
+      <main className="lx-stage">
+        <section className="lx-showcase-col" aria-label="Kashvi live inventory preview">
+          <div className="lx-hero">
+            <p className="lx-kicker">SIZE-WISE RETAIL &amp; GODOWN COMMAND</p>
             <h1>
-              Every piece, by
+              Precision stock across <em>every store,</em>
               <br />
-              <em>colour, size &amp; site.</em>
+              colour &amp; size.
             </h1>
-            <p className="login-lead">
-              Built for Kashvi&apos;s Palda Godown, five Indore retail stores, and
-              Dewas Naka Outlet — keeping owned and Sale-or-Return stock crystal clear.
+            <p className="lx-lead">
+              Built exclusively for Kashvi&apos;s Palda Godown, five Indore showrooms,
+              and Dewas Naka Outlet — uniting immutable ledgers, 1-2-2-2-1 sets,
+              3-day holds, and Sale-or-Return lehengas.
             </p>
           </div>
 
           <div
-            className="login-showcase"
-            onMouseMove={handleShowcaseMove}
-            onMouseLeave={resetTilt}
+            className="lx-board"
+            onMouseMove={handleBoardMove}
+            onMouseLeave={resetBoard}
             style={{
-              transform: `perspective(1000px) rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg)`,
-              backgroundImage: `radial-gradient(280px circle at ${tilt.gx}% ${tilt.gy}%, rgba(235, 208, 157, 0.14), transparent 70%)`,
+              transform: `perspective(1100px) rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg)`,
+              backgroundImage: `radial-gradient(320px circle at ${tilt.gx}% ${tilt.gy}%, rgba(232, 201, 142, 0.13), transparent 70%)`,
             }}
           >
-            <div className="login-showcase-tabs" role="tablist" aria-label="Platform highlights">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeTab === "network"}
-                className={`login-tab ${activeTab === "network" ? "is-active" : ""}`}
-                onClick={() => setActiveTab("network")}
-              >
-                7-Site Network
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeTab === "ratio"}
-                className={`login-tab ${activeTab === "ratio" ? "is-active" : ""}`}
-                onClick={() => setActiveTab("ratio")}
-              >
-                Set Ratio
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeTab === "ledger"}
-                className={`login-tab ${activeTab === "ledger" ? "is-active" : ""}`}
-                onClick={() => setActiveTab("ledger")}
-              >
-                Client Rules
-              </button>
+            <div className="lx-board-head">
+              <div className="lx-style-switch" role="tablist" aria-label="Preview style">
+                {PREVIEW_STYLES.map((item, idx) => (
+                  <button
+                    key={item.code}
+                    type="button"
+                    role="tab"
+                    aria-selected={styleIdx === idx}
+                    className={`lx-style-btn ${styleIdx === idx ? "is-active" : ""}`}
+                    onClick={() => setStyleIdx(idx)}
+                  >
+                    <span>{item.code}</span>
+                    <small>{item.name}</small>
+                  </button>
+                ))}
+              </div>
+              <span className="lx-mrp-chip">{preview.mrp}</span>
             </div>
 
-            {activeTab === "network" && (
-              <div className="login-network-wrap">
-                <div className="login-network-stage" aria-label="Kashvi 7-site Indore hub network">
-                  <svg className="login-network-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-                    {INDORE_SITES.map((site) => {
-                      const isHot = selectedSiteCode === site.code || selectedSiteCode === "GDN";
-                      return (
-                        <g key={site.code}>
-                          <line
-                            x1="50"
-                            y1="50"
-                            x2={site.x}
-                            y2={site.y}
-                            className={`login-route ${site.code === "OUT" ? "login-route-gold" : ""} ${isHot ? "is-hot" : ""}`}
-                          />
-                          {isHot && (
-                            <circle r="1.4" fill={site.code === "OUT" ? "#f6dfaf" : "#9ce0bf"}>
-                              <animateMotion
-                                dur={site.code === "OUT" ? "2.4s" : "3.1s"}
-                                repeatCount="indefinite"
-                                path={`M 50 50 L ${site.x} ${site.y}`}
-                              />
-                            </circle>
-                          )}
-                        </g>
-                      );
-                    })}
-                  </svg>
-
+            <div className="lx-board-meta">
+              <span className="lx-tag-gold">{preview.tag}</span>
+              <div className="lx-size-filter" role="group" aria-label="Highlight size">
+                {SIZES.map((sz) => (
                   <button
+                    key={sz}
                     type="button"
-                    className={`login-hub-node ${selectedSiteCode === "GDN" ? "is-selected" : ""}`}
-                    onClick={() => setSelectedSiteCode("GDN")}
-                    onMouseEnter={() => setSelectedSiteCode("GDN")}
+                    className={`lx-size-pill ${activeSize === sz ? "is-active" : ""}`}
+                    onClick={() => setActiveSize(sz)}
                   >
-                    <span className="login-hub-ping" aria-hidden="true" />
-                    <strong>GDN</strong>
-                    <small>Palda</small>
+                    {sz}
                   </button>
-
-                  {INDORE_SITES.map((site) => (
-                    <button
-                      type="button"
-                      key={site.code}
-                      className={`login-site-node ${site.code === "OUT" ? "is-outlet" : ""} ${selectedSiteCode === site.code ? "is-selected" : ""}`}
-                      style={{ left: `${site.x}%`, top: `${site.y}%` }}
-                      onClick={() => setSelectedSiteCode(site.code)}
-                      onMouseEnter={() => setSelectedSiteCode(site.code)}
-                    >
-                      <strong>{site.code}</strong>
-                      <span>{site.label}</span>
-                    </button>
-                  ))}
-                </div>
-                <div className="login-site-detail">
-                  <span className="login-detail-code">{selectedSiteInfo.code}</span>
-                  <div className="login-detail-copy">
-                    <strong>{selectedSiteInfo.label} · {selectedSiteInfo.role}</strong>
-                    <small>{selectedSiteInfo.note}</small>
-                  </div>
-                </div>
+                ))}
               </div>
-            )}
+            </div>
 
-            {activeTab === "ratio" && (
-              <div className="login-ratio-stage">
-                <div className="login-ratio-head">
-                  <div>
-                    <strong>Standard Kurti Set</strong>
-                    <small className="login-ratio-sub">{setCount * 8} total pieces across 5 sizes</small>
+            <div className="lx-matrix">
+              <div className="lx-matrix-head">
+                <span>SITE</span>
+                {SIZES.map((sz) => (
+                  <span key={sz} className={activeSize === sz ? "is-col-hot" : ""}>
+                    {sz}
+                  </span>
+                ))}
+                <span className="lx-align-right">STATUS</span>
+              </div>
+
+              {preview.sites.map((site) => (
+                <div key={site.code} className="lx-matrix-row">
+                  <div className="lx-site-cell">
+                    <strong>{site.code}</strong>
+                    <small>{site.name}</small>
                   </div>
-                  <div className="login-stepper" aria-label="Number of sets">
-                    <button
-                      type="button"
-                      onClick={() => setSetCount((c) => Math.max(1, c - 1))}
-                      aria-label="Decrease sets"
-                    >
-                      −
-                    </button>
-                    <span>{setCount} {setCount === 1 ? "set" : "sets"}</span>
-                    <button
-                      type="button"
-                      onClick={() => setSetCount((c) => Math.min(12, c + 1))}
-                      aria-label="Increase sets"
-                    >
-                      +
-                    </button>
-                  </div>
-                </div>
-                <div className="login-ratio-bars">
-                  {SET_RATIO.map((entry) => {
-                    const totalQty = entry.qty * setCount;
+                  {SIZES.map((sz) => {
+                    const qty = site.sizes[sz];
+                    const hot = activeSize === sz;
                     return (
-                      <div key={entry.size} className="login-ratio-col">
-                        <div className="login-ratio-track">
-                          <div
-                            className="login-ratio-fill"
-                            style={{ height: `${entry.qty === 2 ? 92 : 52}%` }}
-                          >
-                            <span>{totalQty}</span>
-                          </div>
-                        </div>
-                        <small>{entry.size}</small>
-                      </div>
+                      <span
+                        key={sz}
+                        className={`lx-qty-cell ${qty === 0 ? "is-zero" : ""} ${hot ? "is-hot" : ""}`}
+                      >
+                        {qty}
+                      </span>
                     );
                   })}
+                  <span className="lx-status-cell">{site.status}</span>
                 </div>
-                <p className="login-ratio-foot">
-                  Ratio <strong>1-2-2-2-1</strong> expands automatically on PO receipt &amp; intact dispatch. Broken sets are blocked.
-                </p>
-              </div>
-            )}
-
-            {activeTab === "ledger" && (
-              <div className="login-rules-stage">
-                {CLIENT_RULES.map((rule) => {
-                  const isOpen = selectedRule === rule.code;
-                  return (
-                    <button
-                      key={rule.code}
-                      type="button"
-                      className={`login-rule-item ${isOpen ? "is-open" : ""}`}
-                      onClick={() => setSelectedRule(rule.code)}
-                    >
-                      <span className="login-rule-code">{rule.code}</span>
-                      <div className="login-rule-body">
-                        <strong>{rule.title}</strong>
-                        <small>{rule.summary}</small>
-                        {isOpen && <span className="login-rule-proof">{rule.proof}</span>}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-
-          <div className="login-metrics-strip">
-            <div>
-              <strong>7</strong>
-              <span>Connected Sites</span>
-            </div>
-            <div>
-              <strong>8 pcs</strong>
-              <span>Set Ratio</span>
-            </div>
-            <div>
-              <strong>&gt;90d</strong>
-              <span>Ageing Watch</span>
-            </div>
-            <div>
-              <strong>15 Feb</strong>
-              <span>SOR Due Date</span>
-            </div>
-          </div>
-
-          <div className="login-ticker" aria-hidden="true">
-            <div className="login-ticker-track">
-              {[...PULSE_ITEMS, ...PULSE_ITEMS].map((item, idx) => (
-                <span key={`${item}-${idx}`} className="login-ticker-item">
-                  <span className="login-ticker-dot" />
-                  {item}
-                </span>
               ))}
             </div>
-          </div>
-        </div>
-      </section>
 
-      <main className="login-form-panel">
-        <div className="login-card">
-          <div className="login-card-top-bar" aria-hidden="true" />
-          <div className="login-card-header">
-            <div className="login-card-badge">
-              <span className="login-badge-dot" aria-hidden="true" />
-              KASHVI WORKSPACE · RELEASE 1.0
-            </div>
-            <h2>Sign in to StockRoom</h2>
-            <p className="login-subtitle">
-              Select a role profile or enter your staff credentials to continue.
-            </p>
-          </div>
-
-          <div className="login-role-grid" role="group" aria-label="Quick role selection">
-            {ROLE_PRESETS.map((preset) => (
-              <button
-                key={preset.username}
-                type="button"
-                className={`login-role-chip ${username === preset.username ? "is-active" : ""}`}
-                onClick={() => {
-                  setCompanyCode("KASHVI");
-                  setUsername(preset.username);
-                  setError(null);
-                }}
-              >
-                {preset.label}
-              </button>
-            ))}
-          </div>
-          {activePreset && (
-            <p className="login-role-hint">
-              <strong>{activePreset.label}</strong>
-              <span>{activePreset.desc}</span>
-            </p>
-          )}
-
-          {error && (
-            <div className="login-error" role="alert">
-              {error}
-            </div>
-          )}
-
-          <form className="login-form" onSubmit={(e) => void handleSubmit(e)}>
-            <div className="login-field-row">
-              <div className="login-field">
-                <label htmlFor="login-company">Company code</label>
-                <input
-                  id="login-company"
-                  name="companyCode"
-                  type="text"
-                  autoComplete="organization"
-                  value={companyCode}
-                  onChange={(e) => setCompanyCode(e.target.value.toUpperCase())}
-                  placeholder="KASHVI"
-                />
-              </div>
-
-              <div className="login-field">
-                <label htmlFor="login-username">Username</label>
-                <input
-                  id="login-username"
-                  name="username"
-                  type="text"
-                  autoComplete="username"
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  placeholder="admin"
-                  required
-                />
+            <div className="lx-ledger-strip">
+              <div className="lx-ledger-title">IMMUTABLE LEDGER STREAM</div>
+              <div className="lx-ledger-items">
+                {preview.ledger.map((entry) => (
+                  <div key={entry.time + entry.badge} className="lx-ledger-row">
+                    <span className="lx-ledger-time">{entry.time}</span>
+                    <span className="lx-ledger-badge">{entry.badge}</span>
+                    <span className="lx-ledger-text">{entry.text}</span>
+                  </div>
+                ))}
               </div>
             </div>
+          </div>
+        </section>
 
-            <div className="login-field">
-              <label htmlFor="login-password">Password</label>
-              <div className="login-password-wrap">
-                <input
-                  id="login-password"
-                  name="password"
-                  type={showPassword ? "text" : "password"}
-                  autoComplete="current-password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Enter your password"
-                  required
-                />
+        <section className="lx-auth-col" aria-label="Staff sign in">
+          <div className="lx-card">
+            <div className="lx-card-ribbon" aria-hidden="true" />
+            <div className="lx-card-head">
+              <span className="lx-card-eyebrow">EXECUTIVE &amp; FLOOR ACCESS</span>
+              <h2>Open your workspace</h2>
+              <p>Pick a Kashvi role or sign in with your staff account.</p>
+            </div>
+
+            <div className="lx-role-grid" role="group" aria-label="Role quick select">
+              {ROLE_PRESETS.map((preset) => (
                 <button
+                  key={preset.username}
                   type="button"
-                  className="login-toggle-pw"
-                  onClick={() => setShowPassword((prev) => !prev)}
-                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  className={`lx-role-card ${username === preset.username ? "is-active" : ""}`}
+                  onClick={() => {
+                    setCompanyCode("KASHVI");
+                    setUsername(preset.username);
+                    setError(null);
+                  }}
                 >
-                  {showPassword ? "Hide" : "Show"}
+                  <strong>{preset.label}</strong>
+                  <span>{preset.tag}</span>
                 </button>
-              </div>
+              ))}
             </div>
 
-            <button
-              type="submit"
-              className="login-submit-btn"
-              disabled={submitting}
-            >
-              {submitting ? "Signing in..." : (
-                <>
-                  <span>Enter workspace</span>
-                  <span aria-hidden="true">→</span>
-                </>
-              )}
-            </button>
-          </form>
-
-          <div className="login-meta-bar">
-            <span className={`service-status ${apiOnline ? "is-online" : apiError ? "is-offline" : "is-checking"}`}>
-              <span className="status-dot" />
-              {apiOnline ? "API ready" : apiError ? "API waking up" : "Checking API"}
-            </span>
-            {apiError ? (
-              <button type="button" className="login-retry-btn" onClick={onRetryHealth}>
-                Retry
-              </button>
-            ) : (
-              <span className="login-secure-label">JWT · Tenant Isolated</span>
+            {activePreset && (
+              <div className="lx-role-banner">
+                <span className="lx-role-dot" aria-hidden="true" />
+                <span>
+                  <strong>{activePreset.label}:</strong> {activePreset.desc}
+                </span>
+              </div>
             )}
-          </div>
-          <p className="login-reviewer-note">
-            Reviewer demo workspace: <code>KASHVI</code> (see <code>README.md</code> for test accounts).
-          </p>
-        </div>
 
-        <footer className="login-panel-footer">
-          <span>Kashvi Apparel Retail · Indore, MP</span>
-          <span>StockRoom Inventory Core v1.0</span>
-        </footer>
+            {error && (
+              <div className="lx-error" role="alert">
+                {error}
+              </div>
+            )}
+
+            <form className="lx-form" onSubmit={(e) => void handleSubmit(e)}>
+              <div className="lx-row-2">
+                <div className="lx-field">
+                  <label htmlFor="login-company">Company</label>
+                  <input
+                    id="login-company"
+                    name="companyCode"
+                    type="text"
+                    autoComplete="organization"
+                    value={companyCode}
+                    onChange={(e) => setCompanyCode(e.target.value.toUpperCase())}
+                    placeholder="KASHVI"
+                  />
+                </div>
+                <div className="lx-field">
+                  <label htmlFor="login-username">Username</label>
+                  <input
+                    id="login-username"
+                    name="username"
+                    type="text"
+                    autoComplete="username"
+                    value={username}
+                    onChange={(e) => setUsername(e.target.value)}
+                    placeholder="admin"
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="lx-field">
+                <label htmlFor="login-password">Password</label>
+                <div className="lx-pw-wrap">
+                  <input
+                    id="login-password"
+                    name="password"
+                    type={showPassword ? "text" : "password"}
+                    autoComplete="current-password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Enter staff password"
+                    required
+                  />
+                  <button
+                    type="button"
+                    className="lx-pw-toggle"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                  >
+                    {showPassword ? "Hide" : "Show"}
+                  </button>
+                </div>
+              </div>
+
+              <button type="submit" className="lx-submit" disabled={submitting}>
+                {submitting ? "Verifying credentials..." : (
+                  <>
+                    <span>Sign in to Kashvi Workspace</span>
+                    <span aria-hidden="true">→</span>
+                  </>
+                )}
+              </button>
+            </form>
+
+            <div className="lx-card-foot">
+              <span>JWT · Multi-Tenant Isolated</span>
+              {apiError ? (
+                <button type="button" className="lx-retry" onClick={onRetryHealth}>
+                  Retry API
+                </button>
+              ) : (
+                <span>Demo: <code>KASHVI</code> (README)</span>
+              )}
+            </div>
+          </div>
+        </section>
       </main>
+
+      <footer className="lx-bottom-bar">
+        <span><strong>01</strong> 7 Sites · GDN, S1–S5, OUT</span>
+        <span><strong>02</strong> 1-2-2-2-1 Set Expansion</span>
+        <span><strong>03</strong> 3-Day Holds &amp; Tailor Lock</span>
+        <span><strong>04</strong> Sale-or-Return · Due 15 Feb</span>
+      </footer>
     </div>
   );
 }
