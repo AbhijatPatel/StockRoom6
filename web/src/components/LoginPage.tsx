@@ -35,6 +35,16 @@ const INDORE_SITES = [
   { code: "OUT", label: "Dewas Naka", x: 50, y: 12 },
 ] as const;
 
+const PULSE_ITEMS = [
+  "Palda Godown · Central Hub",
+  "5 Indore Retail Stores · S1–S5",
+  "Dewas Naka Outlet · >90d Markdown",
+  "Standard Set Ratio · 1-2-2-2-1 (8 pcs)",
+  "Customer Hold Window · 3 Days",
+  "Sale-or-Return Lehengas · Due 15 Feb",
+  "Immutable Ledger · Zero Overwrites",
+] as const;
+
 export default function LoginPage({
   apiOnline,
   apiError,
@@ -48,19 +58,21 @@ export default function LoginPage({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<"network" | "ratio" | "ledger">("network");
-  const [tilt, setTilt] = useState({ rx: 0, ry: 0 });
+  const [tilt, setTilt] = useState({ rx: 0, ry: 0, gx: 50, gy: 50 });
 
   const activePreset = ROLE_PRESETS.find((p) => p.username === username);
 
   function handleShowcaseMove(event: MouseEvent<HTMLDivElement>) {
     const rect = event.currentTarget.getBoundingClientRect();
-    const px = (event.clientX - rect.left) / rect.width - 0.5;
-    const py = (event.clientY - rect.top) / rect.height - 0.5;
-    setTilt({ rx: -py * 5, ry: px * 6 });
+    const nx = (event.clientX - rect.left) / rect.width;
+    const ny = (event.clientY - rect.top) / rect.height;
+    const px = nx - 0.5;
+    const py = ny - 0.5;
+    setTilt({ rx: -py * 4.5, ry: px * 5.5, gx: nx * 100, gy: ny * 100 });
   }
 
   function resetTilt() {
-    setTilt({ rx: 0, ry: 0 });
+    setTilt({ rx: 0, ry: 0, gx: 50, gy: 50 });
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -119,7 +131,9 @@ export default function LoginPage({
               MULTI-SITE INVENTORY CORE
             </p>
             <h1>
-              Every piece, by <em>colour, size</em> &amp; site.
+              Every piece, by
+              <br />
+              <em>colour, size &amp; site.</em>
             </h1>
             <p className="login-lead">
               Built for Kashvi&apos;s Palda Godown, five Indore retail stores, and
@@ -133,6 +147,7 @@ export default function LoginPage({
             onMouseLeave={resetTilt}
             style={{
               transform: `perspective(1000px) rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg)`,
+              backgroundImage: `radial-gradient(280px circle at ${tilt.gx}% ${tilt.gy}%, rgba(235, 208, 157, 0.14), transparent 70%)`,
             }}
           >
             <div className="login-showcase-tabs" role="tablist" aria-label="Platform highlights">
@@ -271,6 +286,17 @@ export default function LoginPage({
               <span>SOR Due Date</span>
             </div>
           </div>
+
+          <div className="login-ticker" aria-hidden="true">
+            <div className="login-ticker-track">
+              {[...PULSE_ITEMS, ...PULSE_ITEMS].map((item, idx) => (
+                <span key={`${item}-${idx}`} className="login-ticker-item">
+                  <span className="login-ticker-dot" />
+                  {item}
+                </span>
+              ))}
+            </div>
+          </div>
         </div>
       </section>
 
@@ -402,6 +428,11 @@ export default function LoginPage({
             Reviewer demo workspace: <code>KASHVI</code> (see <code>README.md</code> for test accounts).
           </p>
         </div>
+
+        <footer className="login-panel-footer">
+          <span>Kashvi Apparel Retail · Indore, MP</span>
+          <span>StockRoom Inventory Core v1.0</span>
+        </footer>
       </main>
     </div>
   );
