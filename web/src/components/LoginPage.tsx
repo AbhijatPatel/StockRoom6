@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type MouseEvent } from "react";
 import type { StoredUserSession } from "../api/client";
 import { loginUser } from "../api/modules";
 
@@ -18,6 +18,23 @@ const ROLE_PRESETS = [
   { label: "Viewer", username: "viewer", desc: "Read-only audit view" },
 ] as const;
 
+const SET_RATIO = [
+  { size: "S", qty: 1 },
+  { size: "M", qty: 2 },
+  { size: "L", qty: 2 },
+  { size: "XL", qty: 2 },
+  { size: "XXL", qty: 1 },
+] as const;
+
+const INDORE_SITES = [
+  { code: "S1", label: "MG Road", x: 18, y: 24 },
+  { code: "S2", label: "Vijay Nagar", x: 82, y: 22 },
+  { code: "S3", label: "Sapna Sangeeta", x: 16, y: 76 },
+  { code: "S4", label: "Rajwada", x: 50, y: 86 },
+  { code: "S5", label: "Treasure Island", x: 84, y: 74 },
+  { code: "OUT", label: "Dewas Naka", x: 50, y: 12 },
+] as const;
+
 export default function LoginPage({
   apiOnline,
   apiError,
@@ -30,8 +47,21 @@ export default function LoginPage({
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<"network" | "ratio" | "ledger">("network");
+  const [tilt, setTilt] = useState({ rx: 0, ry: 0 });
 
   const activePreset = ROLE_PRESETS.find((p) => p.username === username);
+
+  function handleShowcaseMove(event: MouseEvent<HTMLDivElement>) {
+    const rect = event.currentTarget.getBoundingClientRect();
+    const px = (event.clientX - rect.left) / rect.width - 0.5;
+    const py = (event.clientY - rect.top) / rect.height - 0.5;
+    setTilt({ rx: -py * 5, ry: px * 6 });
+  }
+
+  function resetTilt() {
+    setTilt({ rx: 0, ry: 0 });
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -65,70 +95,196 @@ export default function LoginPage({
     <div className="login-shell">
       <section className="login-brand-panel" aria-label="Kashvi Apparel Retail overview">
         <div className="login-brand-glow" aria-hidden="true" />
+        <div className="login-orb login-orb-a" aria-hidden="true" />
+        <div className="login-orb login-orb-b" aria-hidden="true" />
+
         <div className="login-brand-inner">
-          <div className="login-logo-card">
-            <img
-              src="/stockroom-logo.png"
-              alt="StockRoom — Inventory Core"
-              className="login-logo-img"
-            />
+          <div className="login-lockup">
+            <div className="login-lockup-emblem-wrap">
+              <img
+                src="/stockroom-logo.png"
+                alt="StockRoom emblem"
+                className="login-lockup-emblem"
+              />
+            </div>
+            <div className="login-lockup-text">
+              <strong>StockRoom</strong>
+              <span>KASHVI APPAREL · INDORE</span>
+            </div>
           </div>
 
           <div className="login-hero-copy">
-            <p className="login-eyebrow">KASHVI APPAREL RETAIL · INDORE</p>
-            <h1>Every piece, by colour, size &amp; site.</h1>
+            <p className="login-eyebrow">
+              <span className="login-eyebrow-dot" aria-hidden="true" />
+              MULTI-SITE INVENTORY CORE
+            </p>
+            <h1>
+              Every piece, by <em>colour, size</em> &amp; site.
+            </h1>
             <p className="login-lead">
-              Multi-site inventory control across Palda Godown, five Indore retail
-              stores, and the Dewas Naka Outlet — built on an immutable movement ledger.
+              Built for Kashvi&apos;s Palda Godown, five Indore retail stores, and
+              Dewas Naka Outlet — keeping owned and Sale-or-Return stock crystal clear.
             </p>
           </div>
 
-          <ul className="login-highlights">
-            <li>
-              <span className="login-bullet" aria-hidden="true">01</span>
-              <div>
-                <strong>Immutable Stock Ledger</strong>
-                <span>Every sale, receipt, and transfer leaves a signed audit trail.</span>
-              </div>
-            </li>
-            <li>
-              <span className="login-bullet" aria-hidden="true">02</span>
-              <div>
-                <strong>Fixed Set Ratios (1-2-2-2-1)</strong>
-                <span>Receive full sets, expand SKUs automatically, and track breaks.</span>
-              </div>
-            </li>
-            <li>
-              <span className="login-bullet" aria-hidden="true">03</span>
-              <div>
-                <strong>Holds, Tailor &amp; Ageing &gt;90d</strong>
-                <span>Reserved pieces stay protected from transfers and accidental sales.</span>
-              </div>
-            </li>
-            <li>
-              <span className="login-bullet" aria-hidden="true">04</span>
-              <div>
-                <strong>Sale-or-Return Lehengas</strong>
-                <span>Consignment lots tracked separately with 15 Feb return-due reports.</span>
-              </div>
-            </li>
-          </ul>
+          <div
+            className="login-showcase"
+            onMouseMove={handleShowcaseMove}
+            onMouseLeave={resetTilt}
+            style={{
+              transform: `perspective(1000px) rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg)`,
+            }}
+          >
+            <div className="login-showcase-tabs" role="tablist" aria-label="Platform highlights">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === "network"}
+                className={`login-tab ${activeTab === "network" ? "is-active" : ""}`}
+                onClick={() => setActiveTab("network")}
+              >
+                7-Site Network
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === "ratio"}
+                className={`login-tab ${activeTab === "ratio" ? "is-active" : ""}`}
+                onClick={() => setActiveTab("ratio")}
+              >
+                Set Ratio
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === "ledger"}
+                className={`login-tab ${activeTab === "ledger" ? "is-active" : ""}`}
+                onClick={() => setActiveTab("ledger")}
+              >
+                Client Rules
+              </button>
+            </div>
 
-          <div className="login-brand-footer">
-            <span>StockRoom Release 1.0</span>
-            <span className="login-dot-sep">·</span>
-            <span>7 Connected Sites</span>
+            {activeTab === "network" && (
+              <div className="login-network-stage" aria-label="Kashvi 7-site Indore hub network">
+                <svg className="login-network-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+                  {INDORE_SITES.map((site) => (
+                    <line
+                      key={site.code}
+                      x1="50"
+                      y1="50"
+                      x2={site.x}
+                      y2={site.y}
+                      className={site.code === "OUT" ? "login-route login-route-gold" : "login-route"}
+                    />
+                  ))}
+                </svg>
+
+                <div className="login-hub-node">
+                  <span className="login-hub-ping" aria-hidden="true" />
+                  <strong>GDN</strong>
+                  <small>Palda</small>
+                </div>
+
+                {INDORE_SITES.map((site) => (
+                  <div
+                    key={site.code}
+                    className={`login-site-node ${site.code === "OUT" ? "is-outlet" : ""}`}
+                    style={{ left: `${site.x}%`, top: `${site.y}%` }}
+                  >
+                    <strong>{site.code}</strong>
+                    <span>{site.label}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {activeTab === "ratio" && (
+              <div className="login-ratio-stage">
+                <div className="login-ratio-head">
+                  <span>Standard 8-Piece Kurti Set</span>
+                  <span className="login-ratio-badge">1-2-2-2-1</span>
+                </div>
+                <div className="login-ratio-bars">
+                  {SET_RATIO.map((entry) => (
+                    <div key={entry.size} className="login-ratio-col">
+                      <div className="login-ratio-track">
+                        <div
+                          className="login-ratio-fill"
+                          style={{ height: `${entry.qty * 44}%` }}
+                        >
+                          <span>{entry.qty}</span>
+                        </div>
+                      </div>
+                      <small>{entry.size}</small>
+                    </div>
+                  ))}
+                </div>
+                <p className="login-ratio-foot">
+                  Complete sets expand automatically on PO receipt &amp; transfer dispatch. Broken sets are blocked from intact transfer.
+                </p>
+              </div>
+            )}
+
+            {activeTab === "ledger" && (
+              <div className="login-rules-stage">
+                <div className="login-rule-item">
+                  <span className="login-rule-code">L1</span>
+                  <div>
+                    <strong>Immutable Movement Ledger</strong>
+                    <small>Signed, append-only rows — stock is never overwritten.</small>
+                  </div>
+                </div>
+                <div className="login-rule-item">
+                  <span className="login-rule-code">H3</span>
+                  <div>
+                    <strong>Holds &amp; Tailor Protection</strong>
+                    <small>3-day customer holds &amp; alterations stay excluded from available stock.</small>
+                  </div>
+                </div>
+                <div className="login-rule-item">
+                  <span className="login-rule-code">SR</span>
+                  <div>
+                    <strong>Sale-or-Return Lehengas</strong>
+                    <small>Consignment lots tracked apart with 15 Feb return-due reports.</small>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="login-metrics-strip">
+            <div>
+              <strong>7</strong>
+              <span>Connected Sites</span>
+            </div>
+            <div>
+              <strong>8 pcs</strong>
+              <span>Set Ratio</span>
+            </div>
+            <div>
+              <strong>&gt;90d</strong>
+              <span>Ageing Watch</span>
+            </div>
+            <div>
+              <strong>15 Feb</strong>
+              <span>SOR Due Date</span>
+            </div>
           </div>
         </div>
       </section>
 
       <main className="login-form-panel">
         <div className="login-card">
+          <div className="login-card-top-bar" aria-hidden="true" />
           <div className="login-card-header">
-            <p className="eyebrow">STAFF AUTHENTICATION</p>
+            <div className="login-card-badge">
+              <span className="login-badge-dot" aria-hidden="true" />
+              KASHVI WORKSPACE · RELEASE 1.0
+            </div>
             <h2>Sign in to StockRoom</h2>
             <p className="login-subtitle">
-              Choose a role below or enter your staff credentials to open your workspace.
+              Select a role profile or enter your staff credentials to continue.
             </p>
           </div>
 
@@ -150,7 +306,8 @@ export default function LoginPage({
           </div>
           {activePreset && (
             <p className="login-role-hint">
-              <strong>{activePreset.label}:</strong> {activePreset.desc}
+              <strong>{activePreset.label}</strong>
+              <span>{activePreset.desc}</span>
             </p>
           )}
 
@@ -161,31 +318,33 @@ export default function LoginPage({
           )}
 
           <form className="login-form" onSubmit={(e) => void handleSubmit(e)}>
-            <div className="login-field">
-              <label htmlFor="login-company">Company code</label>
-              <input
-                id="login-company"
-                name="companyCode"
-                type="text"
-                autoComplete="organization"
-                value={companyCode}
-                onChange={(e) => setCompanyCode(e.target.value.toUpperCase())}
-                placeholder="KASHVI"
-              />
-            </div>
+            <div className="login-field-row">
+              <div className="login-field">
+                <label htmlFor="login-company">Company code</label>
+                <input
+                  id="login-company"
+                  name="companyCode"
+                  type="text"
+                  autoComplete="organization"
+                  value={companyCode}
+                  onChange={(e) => setCompanyCode(e.target.value.toUpperCase())}
+                  placeholder="KASHVI"
+                />
+              </div>
 
-            <div className="login-field">
-              <label htmlFor="login-username">Username</label>
-              <input
-                id="login-username"
-                name="username"
-                type="text"
-                autoComplete="username"
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                placeholder="e.g. admin"
-                required
-              />
+              <div className="login-field">
+                <label htmlFor="login-username">Username</label>
+                <input
+                  id="login-username"
+                  name="username"
+                  type="text"
+                  autoComplete="username"
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  placeholder="admin"
+                  required
+                />
+              </div>
             </div>
 
             <div className="login-field">
@@ -217,7 +376,12 @@ export default function LoginPage({
               className="login-submit-btn"
               disabled={submitting}
             >
-              {submitting ? "Signing in..." : "Sign in to workspace"}
+              {submitting ? "Signing in..." : (
+                <>
+                  <span>Enter workspace</span>
+                  <span aria-hidden="true">→</span>
+                </>
+              )}
             </button>
           </form>
 
@@ -226,14 +390,16 @@ export default function LoginPage({
               <span className="status-dot" />
               {apiOnline ? "API ready" : apiError ? "API waking up" : "Checking API"}
             </span>
-            {apiError && (
+            {apiError ? (
               <button type="button" className="login-retry-btn" onClick={onRetryHealth}>
                 Retry
               </button>
+            ) : (
+              <span className="login-secure-label">JWT · Tenant Isolated</span>
             )}
           </div>
           <p className="login-reviewer-note">
-            Reviewer demo workspace: company <code>KASHVI</code> (see <code>README.md</code> for test accounts).
+            Reviewer demo workspace: <code>KASHVI</code> (see <code>README.md</code> for test accounts).
           </p>
         </div>
       </main>
