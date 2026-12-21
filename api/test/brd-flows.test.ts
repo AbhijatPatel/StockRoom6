@@ -1,3 +1,4 @@
+
 import { createServer } from "node:http";
 import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
@@ -128,6 +129,7 @@ describe("Kashvi BRD full integration workflows", () => {
     let sockB: ReturnType<typeof socketClient> | undefined;
     let tenantAId: string | undefined;
     let tenantBId: string | undefined;
+
     try {
       const tenantA = await setupTenant("A");
       const tenantB = await setupTenant("B");
@@ -164,6 +166,7 @@ describe("Kashvi BRD full integration workflows", () => {
       const eventsB: unknown[] = [];
       sockA = socketClient(`http://127.0.0.1:${port}`, { auth: { token: tokenAdminA } });
       sockB = socketClient(`http://127.0.0.1:${port}`, { auth: { token: tokenAdminB } });
+
       await Promise.all([
         new Promise<void>((res, rej) => {
           sockA!.once("connect", res);
@@ -174,6 +177,7 @@ describe("Kashvi BRD full integration workflows", () => {
           sockB!.once("connect_error", rej);
         }),
       ]);
+
       sockA.on("stock:changed", (evt) => eventsA.push(evt));
       sockB.on("stock:changed", (evt) => eventsB.push(evt));
 
@@ -195,6 +199,7 @@ describe("Kashvi BRD full integration workflows", () => {
           ],
         })
         .expect(201);
+
       const styleId = prodRes.body.id as string;
       const skuM = prodRes.body.variants.find((v: { size: string }) => v.size === "M").id as string;
 
@@ -215,7 +220,7 @@ describe("Kashvi BRD full integration workflows", () => {
         })
         .expect(201);
 
-      // 4. PO + Set expansion (2 sets = 16 pcs, 1 set = 8 pcs partial) + Over-receipt reject
+      // 4. PO + Set expansion + partial receipt + over-receipt rejection
       const poRes = await request(app)
         .post("/api/v1/purchase-orders")
         .set("Authorization", `Bearer ${tokenAdminA}`)
@@ -227,6 +232,7 @@ describe("Kashvi BRD full integration workflows", () => {
           lines: [{ setDefinitionId: setRes.body.id, colourCode: "Maroon", quantityOrdered: 2 }],
         })
         .expect(201);
+
       const poLineId = poRes.body.purchaseOrder.lines[0].id as string;
 
       await request(app)
@@ -238,6 +244,14 @@ describe("Kashvi BRD full integration workflows", () => {
           lines: [{ purchaseOrderLineId: poLineId, quantityReceived: 1 }],
         })
         .expect(201);
+
+      const partialPoRes = await request(app)
+        .get(`/api/v1/purchase-orders/${poRes.body.purchaseOrder.id}`)
+        .set("Authorization", `Bearer ${tokenAdminA}`)
+        .expect(200);
+
+      expect(partialPoRes.body.purchaseOrder.lines[0].quantityOrdered).toBe(2);
+      expect(partialPoRes.body.purchaseOrder.lines[0].quantityReceived).toBe(1);
 
       // Over-receipt rejected
       await request(app)
@@ -271,6 +285,7 @@ describe("Kashvi BRD full integration workflows", () => {
           lines: [{ skuId: skuM, quantity: 3 }],
         })
         .expect(201);
+
       await request(app)
         .post(`/api/v1/transfers/${trRes.body.id}/receive`)
         .set("Authorization", `Bearer ${tokenMgrA}`)
@@ -289,6 +304,7 @@ describe("Kashvi BRD full integration workflows", () => {
           lines: [{ skuId: skuM, observedQuantity: 6 }],
         })
         .expect(201);
+
       expect(countRes.body.count.status).toBe("PENDING_APPROVAL");
       expect(countRes.body.count.lines[0].expectedQuantity).toBeNull();
 
@@ -306,7 +322,7 @@ describe("Kashvi BRD full integration workflows", () => {
         .send({ action: "APPROVE", reason: "miscount" })
         .expect(200);
 
-      // 6. Customer hold (3d) + 1x extend (+2d) + second extend rejected + availability exclusion
+      // 6. Customer hold + extension + availability exclusion
       const holdRes = await request(app)
         .post("/api/v1/holds")
         .set("Authorization", `Bearer ${tokenMgrA}`)
@@ -318,6 +334,7 @@ describe("Kashvi BRD full integration workflows", () => {
           customerPhone: "9826012345",
         })
         .expect(201);
+
       const holdId = holdRes.body.hold.id as string;
 
       await request(app)
@@ -332,7 +349,7 @@ describe("Kashvi BRD full integration workflows", () => {
         .send({})
         .expect(409);
 
-      // Transferring held stock from S1 (all 6 pcs when 1 pc is on hold -> available=5) must fail
+      // Transferring held stock must fail
       await request(app)
         .post("/api/v1/transfers")
         .set("Authorization", `Bearer ${tokenAdminA}`)
@@ -343,15 +360,17 @@ describe("Kashvi BRD full integration workflows", () => {
         })
         .expect(409);
 
-      // 7. Ageing > 90 days (excludes OUT) + Move to Outlet
+      // 7. Ageing > 90 days + Move to Outlet
       await prisma.itemVariant.updateMany({
         where: { companyId: tenantA.company.id, styleId, colour: "Maroon" },
         data: { firstReceiptAt: new Date(Date.now() - 100 * 86400_000) },
       });
+
       const ageingRes = await request(app)
         .get("/api/v1/ageing")
         .set("Authorization", `Bearer ${tokenAdminA}`)
         .expect(200);
+
       expect(ageingRes.body.items.some((i: { skuId: string; siteCode: string }) => i.skuId === skuM && i.siteCode === "GDN")).toBe(true);
       expect(ageingRes.body.items.some((i: { siteCode: string }) => i.siteCode === "OUT")).toBe(false);
 
@@ -361,7 +380,7 @@ describe("Kashvi BRD full integration workflows", () => {
         .send({ fromSiteId: tenantA.gdn.id, lines: [{ skuId: skuM, quantity: 1 }] })
         .expect(201);
 
-      // 8. Data loader idempotency (second run yields duplicateOfJobId without duplicating stock)
+      // 8. Data loader idempotency
       const importPayload = {
         fileName: "dump.json",
         inline: true,
@@ -370,11 +389,13 @@ describe("Kashvi BRD full integration workflows", () => {
           { STYLE_CD: "IMP-NEG", DESC: "Bad", CLR: "Blue", SZ: "L", MRP: 999, GDN: -2 },
         ],
       };
+
       const imp1 = await request(app)
         .post("/api/v1/imports")
         .set("Authorization", `Bearer ${tokenAdminA}`)
         .send(importPayload)
         .expect(201);
+
       expect(imp1.body.importJob.loadedCorrectedCount).toBe(1);
       expect(imp1.body.importJob.skippedCount).toBe(1);
 
@@ -383,9 +404,10 @@ describe("Kashvi BRD full integration workflows", () => {
         .set("Authorization", `Bearer ${tokenAdminA}`)
         .send(importPayload)
         .expect(201);
+
       expect(imp2.body.importJob.duplicateOfJobId).toBe(imp1.body.importJob.id);
 
-      // Allow socket events brief flush and verify isolation (Tenant A got events, Tenant B got 0)
+      // Verify Socket.IO company isolation
       await new Promise((r) => setTimeout(r, 150));
       expect(eventsA.length).toBeGreaterThan(0);
       expect(eventsB.length).toBe(0);
@@ -396,6 +418,7 @@ describe("Kashvi BRD full integration workflows", () => {
         .set("Authorization", `Bearer ${tokenAdminA}`)
         .send({ isActive: false })
         .expect(200);
+
       await request(app)
         .get(`/api/v1/stock?productId=${styleId}`)
         .set("Authorization", `Bearer ${tokenStaffA}`)
@@ -410,6 +433,7 @@ describe("Kashvi BRD full integration workflows", () => {
     } finally {
       sockA?.disconnect();
       sockB?.disconnect();
+
       const createdCompanyIds = [tenantAId, tenantBId].filter((id): id is string => Boolean(id));
       if (createdCompanyIds.length > 0) {
         await prisma.company.updateMany({
@@ -417,6 +441,7 @@ describe("Kashvi BRD full integration workflows", () => {
           data: { isActive: false },
         });
       }
+
       await new Promise<void>((resolveClose) => {
         io.close(() => {
           httpServer.closeAllConnections?.();
