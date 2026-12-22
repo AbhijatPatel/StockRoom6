@@ -1,4 +1,3 @@
-
 import { createServer } from "node:http";
 import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
@@ -87,7 +86,6 @@ async function setupTenant(tag: string) {
 
   return { company, gdn, s1, out, admin, mgr, staff };
 }
-
 describe("Kashvi BRD full integration workflows", () => {
   it("enforces login, deactivation, multi-company 404 isolation, PO set receipt, blind counts, holds, ageing, idempotent imports, and Socket.IO", async () => {
     void canRunDb;
@@ -220,7 +218,7 @@ describe("Kashvi BRD full integration workflows", () => {
         })
         .expect(201);
 
-      // 4. PO + Set expansion + partial receipt + over-receipt rejection
+              // 4. PO + Set expansion + partial receipt + over-receipt rejection
       const poRes = await request(app)
         .post("/api/v1/purchase-orders")
         .set("Authorization", `Bearer ${tokenAdminA}`)
@@ -447,6 +445,13 @@ describe("Kashvi BRD full integration workflows", () => {
 
       expect(fivePoCheck.body.purchaseOrder.lines[0].quantityOrdered).toBe(5);
       expect(fivePoCheck.body.purchaseOrder.lines[0].quantityReceived).toBe(3);
+
+      // Verify 2 sets are still remaining
+      expect(
+        fivePoCheck.body.purchaseOrder.lines[0].quantityOrdered -
+        fivePoCheck.body.purchaseOrder.lines[0].quantityReceived
+      ).toBe(2);
+
       expect(fivePoCheck.body.purchaseOrder.status).toBe("PARTIALLY_RECEIVED");
 
       // Verify Socket.IO company isolation
