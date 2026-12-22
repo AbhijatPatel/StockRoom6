@@ -24,33 +24,6 @@
 
 ---
 
-## Table of Contents
-
-1. [Project Title and Tagline](#1-project-title-and-tagline)
-2. [Project Overview](#2-project-overview)
-3. [Problem Statement](#3-problem-statement)
-4. [Proposed Solution](#4-proposed-solution)
-5. [Project Objectives](#5-project-objectives)
-6. [Key Features](#6-key-features)
-7. [Technology Stack](#7-technology-stack)
-8. [System Architecture Diagram](#8-system-architecture-diagram)
-9. [Application Workflow Diagram](#9-application-workflow-diagram)
-10. [Folder Structure](#10-folder-structure)
-11. [Database Schema / ER Diagram](#11-database-schema--er-diagram)
-12. [API Documentation](#12-api-documentation)
-13. [Screenshots and Demo](#13-screenshots-and-demo)
-14. [Prerequisites](#14-prerequisites)
-15. [Installation and Setup](#15-installation-and-setup)
-16. [Environment Variables](#16-environment-variables)
-17. [How to Run the Project](#17-how-to-run-the-project)
-18. [Testing and Validation](#18-testing-and-validation)
-19. [Challenges and Solutions](#19-challenges-and-solutions)
-20. [Future Enhancements](#20-future-enhancements)
-21. [Team Members / Contributors](#21-team-members--contributors)
-22. [License](#22-license)
-
----
-
 ## 1. Project Title and Tagline
 
 **StockRoom (Release 1.0)** — *Multi-tenant, immutable-ledger apparel inventory control for Kashvi Apparel Retail across Palda Godown, five Indore retail stores, and Dewas Naka Outlet.*
@@ -245,13 +218,13 @@ The Prisma schema (`api/prisma/schema.prisma`) defines **31 models** partitioned
 erDiagram
     Company ||--o{ Site : owns
     Company ||--o{ User : employs
-    Company ||--o{ Style : catalogs
+    Company ||--o{ Style_Catalog : catalogs
     Site ||--o{ Location : contains
     User ||--o{ UserSiteAccess : assigned_to
     Site ||--o{ UserSiteAccess : grants
 
-    Style ||--o{ ItemVariant : has_skus
-    Style ||--o{ SetDefinition : defines_ratios
+    Style_Catalog ||--o{ ItemVariant : has_skus
+    Style_Catalog ||--o{ SetDefinition : defines_ratios
     ItemVariant ||--o{ StockMovement : records
     ItemVariant ||--o{ StockBalance : summarizes
     Site ||--o{ StockBalance : holds_at
