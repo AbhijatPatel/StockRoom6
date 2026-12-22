@@ -264,6 +264,14 @@ describe("Kashvi BRD full integration workflows", () => {
         })
         .expect(409);
 
+      // Verify rejected receipt did not change the received quantity
+      const afterRejectedReceiptRes = await request(app)
+        .get(`/api/v1/purchase-orders/${poRes.body.purchaseOrder.id}`)
+        .set("Authorization", `Bearer ${tokenAdminA}`)
+        .expect(200);
+
+      expect(afterRejectedReceiptRes.body.purchaseOrder.lines[0].quantityReceived).toBe(1);
+
       // Receive 2nd set (completes 2-set PO -> 4 pcs of M total at GDN)
       await request(app)
         .post("/api/v1/receipts")
