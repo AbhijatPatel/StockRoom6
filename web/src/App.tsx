@@ -122,6 +122,19 @@ const VIEW_LABELS: Record<AppView, string> = {
   admin: "Admin",
 };
 
+const ROLE_ALLOWED_VIEWS: Record<string, ReadonlySet<AppView>> = {
+  administrator: new Set(["inventory", "receiving", "transfers", "counts", "holds", "ageing", "sor", "imports", "admin"]),
+  godown_in_charge: new Set(["inventory", "receiving", "transfers", "counts", "ageing", "sor", "imports"]),
+  merchandiser: new Set(["inventory", "receiving", "transfers", "ageing", "sor", "imports"]),
+  store_manager: new Set(["inventory", "receiving", "transfers", "counts", "holds", "ageing", "sor"]),
+  store_staff: new Set(["inventory", "transfers", "counts", "holds", "sor"]),
+  viewer: new Set(["inventory", "ageing", "sor"]),
+};
+
+function getAllowedViews(role: string): ReadonlySet<AppView> {
+  return ROLE_ALLOWED_VIEWS[role] ?? ROLE_ALLOWED_VIEWS.viewer!;
+}
+
 function formatRoleLabel(role: string): string {
   return role
     .split("_")
@@ -430,25 +443,30 @@ export default function App() {
                 ],
               },
             ] as const
-          ).map((group) => (
-            <div key={group.heading} className="nav-group">
-              <div className="workspace-label">{group.heading}</div>
-              <div className="nav-group-items">
-                {group.items.map(([view, icon, label]) => (
-                  <button
-                    key={view}
-                    className={`nav-item ${activeView === view ? "active" : ""}`}
-                    type="button"
-                    onClick={() => selectView(view)}
-                    aria-current={activeView === view ? "page" : undefined}
-                  >
-                    <span className="nav-icon" aria-hidden="true">{icon}</span>
-                    <span className="nav-label">{label}</span>
-                  </button>
-                ))}
+          ).map((group) => {
+            const allowed = getAllowedViews(userSession.role);
+            const visibleItems = group.items.filter(([view]) => allowed.has(view));
+            if (visibleItems.length === 0) return null;
+            return (
+              <div key={group.heading} className="nav-group">
+                <div className="workspace-label">{group.heading}</div>
+                <div className="nav-group-items">
+                  {visibleItems.map(([view, icon, label]) => (
+                    <button
+                      key={view}
+                      className={`nav-item ${activeView === view ? "active" : ""}`}
+                      type="button"
+                      onClick={() => selectView(view)}
+                      aria-current={activeView === view ? "page" : undefined}
+                    >
+                      <span className="nav-icon" aria-hidden="true">{icon}</span>
+                      <span className="nav-label">{label}</span>
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </nav>
 
         <div className="sidebar-footer">
@@ -722,26 +740,24 @@ export default function App() {
               <span className="quiet-tag">LIVE MODULES</span>
             </div>
             <div className="workflow-list">
-              <button type="button" className="workflow-item" onClick={() => selectView("receiving")}>
-                <span className="workflow-number">01</span>
-                <span><strong>Receiving</strong><small>Record deliveries against an order</small></span>
-                <span className="workflow-arrow" aria-hidden="true">↗</span>
-              </button>
-              <button type="button" className="workflow-item" onClick={() => selectView("transfers")}>
-                <span className="workflow-number">02</span>
-                <span><strong>Transfers</strong><small>Draft, dispatch, receive &amp; challan</small></span>
-                <span className="workflow-arrow" aria-hidden="true">↗</span>
-              </button>
-              <button type="button" className="workflow-item" onClick={() => selectView("counts")}>
-                <span className="workflow-number">03</span>
-                <span><strong>Stock counts</strong><small>Review differences before adjustment</small></span>
-                <span className="workflow-arrow" aria-hidden="true">↗</span>
-              </button>
-              <button type="button" className="workflow-item" onClick={() => selectView("imports")}>
-                <span className="workflow-number">04</span>
-                <span><strong>Data import</strong><small>Validate each row and report the outcome</small></span>
-                <span className="workflow-arrow" aria-hidden="true">↗</span>
-              </button>
+              {(
+                [
+                  ["receiving", "01", "Receiving", "Record deliveries against an order"],
+                  ["transfers", "02", "Transfers", "Draft, dispatch, receive & challan"],
+                  ["counts", "03", "Stock counts", "Review differences before adjustment"],
+                  ["imports", "04", "Data import", "Validate each row and report the outcome"],
+                  ["sor", "05", "Sale-or-Return", "Lehengas & 15 Feb return-due report"],
+                ] as const
+              )
+                .filter(([view]) => getAllowedViews(userSession.role).has(view))
+                .slice(0, 4)
+                .map(([view, num, title, desc]) => (
+                  <button key={view} type="button" className="workflow-item" onClick={() => selectView(view)}>
+                    <span className="workflow-number">{num}</span>
+                    <span><strong>{title}</strong><small>{desc}</small></span>
+                    <span className="workflow-arrow" aria-hidden="true">↗</span>
+                  </button>
+                ))}
             </div>
           </section>
 
