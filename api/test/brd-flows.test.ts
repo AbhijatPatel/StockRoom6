@@ -415,6 +415,40 @@ describe("Kashvi BRD full integration workflows", () => {
 
       expect(imp2.body.importJob.duplicateOfJobId).toBe(imp1.body.importJob.id);
 
+      // 9. Verify exact 3-of-5 partial receipt scenario
+      const fivePoRes = await request(app)
+        .post("/api/v1/purchase-orders")
+        .set("Authorization", `Bearer ${tokenAdminA}`)
+        .send({
+          poNumber: "PO-102",
+          supplier: "Jaipur Loom",
+          siteId: tenantA.gdn.id,
+          season: "AW26",
+          lines: [{ setDefinitionId: setRes.body.id, colourCode: "Blue", quantityOrdered: 5 }],
+        })
+        .expect(201);
+
+      const fivePoLineId = fivePoRes.body.purchaseOrder.lines[0].id as string;
+
+      await request(app)
+        .post("/api/v1/receipts")
+        .set("Authorization", `Bearer ${tokenAdminA}`)
+        .send({
+          purchaseOrderId: fivePoRes.body.purchaseOrder.id,
+          supplierChallanNumber: "CH-03",
+          lines: [{ purchaseOrderLineId: fivePoLineId, quantityReceived: 3 }],
+        })
+        .expect(201);
+
+      const fivePoCheck = await request(app)
+        .get(`/api/v1/purchase-orders/${fivePoRes.body.purchaseOrder.id}`)
+        .set("Authorization", `Bearer ${tokenAdminA}`)
+        .expect(200);
+
+      expect(fivePoCheck.body.purchaseOrder.lines[0].quantityOrdered).toBe(5);
+      expect(fivePoCheck.body.purchaseOrder.lines[0].quantityReceived).toBe(3);
+      expect(fivePoCheck.body.purchaseOrder.status).toBe("PARTIALLY_RECEIVED");
+
       // Verify Socket.IO company isolation
       await new Promise((r) => setTimeout(r, 150));
       expect(eventsA.length).toBeGreaterThan(0);
