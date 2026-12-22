@@ -2702,74 +2702,25 @@ button.workflow-item:hover .workflow-arrow {
 }
 
 .lx-shell {
-  position: relative;
   display: flex;
   min-height: 100vh;
   flex-direction: column;
   justify-content: space-between;
   overflow-x: hidden;
-  background: radial-gradient(circle at 20% 0%, #1c3a2f 0%, #0d1d17 52%, #08120e 100%);
-  color: #f6f4ee;
-}
-
-.lx-bg-mesh {
-  position: absolute;
-  inset: 0;
-  background-image:
-    linear-gradient(rgba(232, 201, 142, 0.045) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(232, 201, 142, 0.045) 1px, transparent 1px);
-  background-size: 46px 46px;
-  mask-image: radial-gradient(ellipse at 50% 45%, #000 35%, transparent 88%);
-  -webkit-mask-image: radial-gradient(ellipse at 50% 45%, #000 35%, transparent 88%);
-  pointer-events: none;
-}
-
-.lx-bg-aura {
-  position: absolute;
-  border-radius: 50%;
-  filter: blur(85px);
-  opacity: 0.34;
-  pointer-events: none;
-  animation: lxDrift 14s ease-in-out infinite alternate;
-}
-
-.lx-aura-1 {
-  top: -120px;
-  left: -80px;
-  width: 380px;
-  height: 380px;
-  background: #2f7d61;
-}
-
-.lx-aura-2 {
-  right: -90px;
-  bottom: -110px;
-  width: 360px;
-  height: 360px;
-  background: #b0884a;
-  animation-delay: -6s;
-}
-
-@keyframes lxDrift {
-  from {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-  to {
-    transform: translate3d(24px, -18px, 0) scale(1.08);
-  }
+  background: var(--paper);
+  color: var(--ink);
 }
 
 .lx-topbar {
-  position: relative;
-  z-index: 2;
   display: flex;
   width: 100%;
   max-width: 1280px;
   margin: 0 auto;
-  padding: 22px 32px 10px;
+  padding: 18px 32px;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
+  border-bottom: 1px solid var(--line);
 }
 
 .lx-brand {
@@ -2778,55 +2729,55 @@ button.workflow-item:hover .workflow-arrow {
   gap: 12px;
 }
 
-.lx-emblem-ring {
+.lx-emblem-frame {
   display: grid;
-  width: 42px;
-  height: 42px;
+  width: 40px;
+  height: 40px;
   place-items: center;
   overflow: hidden;
-  border-radius: 12px;
+  border-radius: 10px;
   background: #ffffff;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-sm);
 }
 
 .lx-emblem {
-  width: 38px;
-  height: 38px;
+  width: 34px;
+  height: 34px;
   object-fit: cover;
-  transform: scale(1.16);
+  transform: scale(1.14);
 }
 
-.lx-brand strong {
+.lx-brand-copy strong {
   display: block;
-  color: #ffffff;
+  color: var(--green);
   font-size: 16px;
   font-weight: 700;
   letter-spacing: -0.02em;
+  line-height: 1.15;
 }
 
-.lx-brand span {
+.lx-brand-copy span {
   display: block;
-  color: #e8c98e;
+  margin-top: 2px;
+  color: var(--muted);
   font-family: var(--mono);
-  font-size: 9px;
-  letter-spacing: 0.14em;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .lx-topbar-right {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
 }
 
-.lx-pill-gold {
-  padding: 6px 12px;
-  border-radius: 999px;
-  background: rgba(232, 201, 142, 0.12);
-  border: 1px solid rgba(232, 201, 142, 0.3);
-  color: #f3dbb0;
+.lx-site-summary {
+  color: var(--muted);
   font-family: var(--mono);
-  font-size: 10px;
-  letter-spacing: 0.08em;
+  font-size: 11px;
+  letter-spacing: 0.04em;
 }
 
 .lx-api-pill {
@@ -2835,98 +2786,83 @@ button.workflow-item:hover .workflow-arrow {
   gap: 7px;
   padding: 6px 12px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: #ffffff;
+  border: 1px solid var(--line);
+  color: var(--ink);
   font-family: var(--mono);
-  font-size: 10px;
-  color: #eaf3ee;
+  font-size: 11px;
+  font-weight: 500;
 }
 
 .lx-dot {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #e8c98e;
+  background: var(--gold);
 }
 
 .lx-api-pill.is-online .lx-dot {
-  background: #5ee3a1;
-  box-shadow: 0 0 0 3px rgba(94, 227, 161, 0.22);
+  background: #2f7d57;
 }
 
 .lx-api-pill.is-offline .lx-dot {
-  background: #f28b73;
+  background: var(--rust);
 }
 
 .lx-stage {
-  position: relative;
-  z-index: 2;
   display: grid;
   width: 100%;
   max-width: 1280px;
   margin: 0 auto;
-  padding: 18px 32px 26px;
+  padding: 36px 32px 32px;
   grid-template-columns: minmax(0, 1.18fr) minmax(0, 0.82fr);
-  align-items: center;
-  gap: 38px;
+  align-items: start;
+  gap: 40px;
 }
 
 .lx-showcase-col {
   display: grid;
-  gap: 22px;
-  animation: lxFadeUp 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-@keyframes lxFadeUp {
-  from {
-    opacity: 0;
-    transform: translateY(14px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+  gap: 24px;
 }
 
 .lx-kicker {
   margin: 0 0 10px;
-  color: #e8c98e;
+  color: #8b6a35;
   font-family: var(--mono);
-  font-size: 10.5px;
-  letter-spacing: 0.15em;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
 }
 
 .lx-hero h1 {
   margin: 0 0 12px;
-  color: #ffffff;
+  color: var(--ink);
   font-family: var(--serif);
-  font-size: clamp(32px, 3.6vw, 46px);
+  font-size: clamp(30px, 3.2vw, 42px);
   font-weight: 500;
-  letter-spacing: -0.025em;
-  line-height: 1.07;
+  letter-spacing: -0.02em;
+  line-height: 1.12;
 }
 
 .lx-hero h1 em {
-  color: #f0d399;
+  color: var(--green);
   font-style: italic;
 }
 
 .lx-lead {
   max-width: 58ch;
   margin: 0;
-  color: rgba(246, 244, 238, 0.78);
-  font-size: 14px;
+  color: #555c54;
+  font-size: 14.5px;
   line-height: 1.6;
 }
 
 .lx-board {
-  padding: 18px;
-  border-radius: 18px;
-  background: rgba(14, 30, 24, 0.72);
-  border: 1px solid rgba(232, 201, 142, 0.22);
-  box-shadow: 0 26px 60px rgba(0, 0, 0, 0.38);
-  backdrop-filter: blur(14px);
-  transition: transform 0.2s ease-out;
+  padding: 20px;
+  border-radius: 14px;
+  background: #ffffff;
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-sm);
 }
 
 .lx-board-head {
@@ -2934,7 +2870,7 @@ button.workflow-item:hover .workflow-arrow {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 12px;
+  margin-bottom: 14px;
 }
 
 .lx-style-switch {
@@ -2947,44 +2883,59 @@ button.workflow-item:hover .workflow-arrow {
 .lx-style-btn {
   display: grid;
   gap: 2px;
-  padding: 8px 12px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.04);
-  color: rgba(246, 244, 238, 0.75);
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #faf9f5;
+  color: #4b524a;
   text-align: left;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
 }
 
-.lx-style-btn span {
+.lx-style-btn:hover {
+  border-color: #c5bfb0;
+  background: #f4f1e8;
+}
+
+.lx-style-btn:focus-visible,
+.lx-size-pill:focus-visible,
+.lx-role-card:focus-visible,
+.lx-pw-toggle:focus-visible,
+.lx-submit:focus-visible,
+.lx-retry:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+
+.lx-style-code {
   font-family: var(--mono);
   font-size: 11px;
   font-weight: 700;
+  color: var(--green);
 }
 
 .lx-style-btn small {
-  font-size: 11px;
-  opacity: 0.85;
+  font-size: 11.5px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .lx-style-btn.is-active {
-  border-color: rgba(232, 201, 142, 0.55);
-  background: rgba(232, 201, 142, 0.14);
-  color: #ffffff;
+  border-color: var(--green);
+  background: var(--green-soft);
+  color: var(--ink);
 }
 
 .lx-mrp-chip {
   padding: 8px 12px;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  color: #f3dbb0;
+  border-radius: 8px;
+  background: var(--gold-soft);
+  border: 1px solid #e7d9bd;
+  color: #5b4522;
   font-family: var(--mono);
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 700;
   white-space: nowrap;
 }
@@ -2995,214 +2946,232 @@ button.workflow-item:hover .workflow-arrow {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  margin-bottom: 12px;
+  margin-bottom: 14px;
 }
 
 .lx-tag-gold {
   padding: 4px 10px;
   border-radius: 999px;
-  background: rgba(232, 201, 142, 0.16);
-  color: #f3dbb0;
+  background: var(--gold-soft);
+  border: 1px solid #e7d9bd;
+  color: #5b4522;
   font-family: var(--mono);
-  font-size: 9.5px;
-  letter-spacing: 0.08em;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
 }
 
 .lx-size-filter {
   display: inline-flex;
+  align-items: center;
   gap: 4px;
-  padding: 3px;
-  border-radius: 9px;
-  background: rgba(255, 255, 255, 0.05);
+  padding: 3px 4px;
+  border-radius: 8px;
+  background: #f5f3ec;
+  border: 1px solid var(--line);
+}
+
+.lx-size-label {
+  padding: 0 6px;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 10px;
 }
 
 .lx-size-pill {
-  min-width: 32px;
+  min-width: 30px;
   height: 24px;
-  padding: 0 7px;
+  padding: 0 6px;
   border: 0;
   border-radius: 6px;
   background: transparent;
-  color: rgba(246, 244, 238, 0.7);
+  color: #555c54;
   font-family: var(--mono);
   font-size: 10.5px;
   font-weight: 600;
   cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.lx-size-pill:hover {
+  background: #e9e5d9;
 }
 
 .lx-size-pill.is-active {
-  background: #e8c98e;
-  color: #13251e;
+  background: var(--green);
+  color: #ffffff;
 }
 
-.lx-matrix {
-  display: grid;
-  gap: 5px;
-  margin-bottom: 14px;
+.lx-matrix-scroll {
+  overflow-x: auto;
+  margin: 0 -4px;
+  padding: 0 4px;
 }
 
-.lx-matrix-head,
-.lx-matrix-row {
-  display: grid;
-  grid-template-columns: 1.5fr repeat(5, 0.55fr) 1.25fr;
-  align-items: center;
-  gap: 6px;
+.lx-matrix-table {
+  width: 100%;
+  min-width: 500px;
+  border-collapse: collapse;
 }
 
-.lx-matrix-head {
-  padding: 0 8px 4px;
-  color: rgba(246, 244, 238, 0.52);
-  font-family: var(--mono);
-  font-size: 9.5px;
-  text-align: center;
-}
-
-.lx-matrix-head span:first-child {
+.lx-matrix-table th,
+.lx-matrix-table td {
+  padding: 9px 6px;
+  border-bottom: 1px solid #efece4;
   text-align: left;
+  vertical-align: middle;
 }
 
-.lx-matrix-head .is-col-hot {
-  color: #f3dbb0;
-  font-weight: 700;
+.lx-matrix-table thead th {
+  padding-top: 2px;
+  padding-bottom: 8px;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
-.lx-align-right {
-  text-align: right !important;
+.lx-matrix-table thead th.is-col-hot {
+  color: var(--green);
 }
 
-.lx-matrix-row {
-  padding: 7px 8px;
-  border-radius: 9px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.06);
+.lx-matrix-table tbody tr:last-child th,
+.lx-matrix-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.lx-num-col {
+  text-align: center !important;
+}
+
+.lx-site-cell {
+  font-weight: 400;
 }
 
 .lx-site-cell strong {
   display: inline-block;
-  margin-right: 6px;
-  color: #ffffff;
+  min-width: 34px;
+  color: var(--green);
   font-family: var(--mono);
   font-size: 11px;
+  font-weight: 700;
 }
 
-.lx-site-cell small {
-  color: rgba(246, 244, 238, 0.65);
-  font-size: 11px;
+.lx-site-cell span {
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 500;
 }
 
 .lx-qty-cell {
-  display: grid;
+  display: inline-grid;
+  min-width: 28px;
   height: 26px;
+  padding: 0 6px;
   place-items: center;
   border-radius: 6px;
-  background: rgba(255, 255, 255, 0.06);
-  color: #eaf3ee;
+  background: #f6f4ee;
+  color: var(--ink);
   font-family: var(--mono);
   font-size: 11.5px;
   font-weight: 600;
-  transition: all 0.15s ease;
+  transition: background 0.14s ease, color 0.14s ease;
 }
 
 .lx-qty-cell.is-zero {
-  opacity: 0.35;
+  color: #9ba099;
+  background: #faf9f5;
 }
 
 .lx-qty-cell.is-hot {
-  background: rgba(232, 201, 142, 0.24);
-  color: #f9e6be;
-  box-shadow: inset 0 0 0 1px rgba(232, 201, 142, 0.48);
+  background: var(--green-soft);
+  color: var(--green);
+  box-shadow: inset 0 0 0 1px rgba(34, 68, 56, 0.28);
 }
 
-.lx-status-cell {
-  text-align: right;
-  color: #a9d9c0;
+.lx-total-cell {
+  color: var(--ink);
   font-family: var(--mono);
-  font-size: 10px;
-}
-
-.lx-ledger-strip {
-  padding-top: 12px;
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
-}
-
-.lx-ledger-title {
-  margin-bottom: 7px;
-  color: rgba(232, 201, 142, 0.85);
-  font-family: var(--mono);
-  font-size: 9px;
-  letter-spacing: 0.12em;
-}
-
-.lx-ledger-items {
-  display: grid;
-  gap: 5px;
-}
-
-.lx-ledger-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 11.5px;
-  color: rgba(246, 244, 238, 0.8);
-}
-
-.lx-ledger-time {
-  color: rgba(246, 244, 238, 0.48);
-  font-family: var(--mono);
-  font-size: 10px;
-}
-
-.lx-ledger-badge {
-  min-width: 40px;
-  padding: 2px 6px;
-  border-radius: 5px;
-  background: rgba(94, 227, 161, 0.14);
-  color: #8cebbd;
-  font-family: var(--mono);
-  font-size: 9.5px;
+  font-size: 12px;
   font-weight: 700;
-  text-align: center;
 }
 
-.lx-ledger-text {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.lx-muted-num {
+  color: #9ba099;
+  font-family: var(--mono);
+  font-size: 11.5px;
+}
+
+.lx-badge-held {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--gold-soft);
+  border: 1px solid #e7d9bd;
+  color: #705425;
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.lx-badge-transit {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--green-soft);
+  border: 1px solid #c5dbd0;
+  color: var(--green);
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.lx-board-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid #efece4;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 10px;
 }
 
 .lx-auth-col {
   display: flex;
   justify-content: flex-end;
-  animation: lxFadeUp 0.6s 0.08s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .lx-card {
   position: relative;
   overflow: hidden;
   width: 100%;
-  max-width: 442px;
-  padding: 30px 30px 24px;
-  border-radius: 20px;
-  background: #fffdf8;
+  max-width: 440px;
+  padding: 30px 28px 24px;
+  border-radius: 16px;
+  background: #ffffff;
   color: var(--ink);
-  border: 1px solid rgba(232, 201, 142, 0.45);
-  box-shadow: 0 30px 70px rgba(0, 0, 0, 0.36);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-md);
 }
 
 .lx-card-ribbon {
   position: absolute;
   inset: 0 0 auto 0;
-  height: 4px;
-  background: linear-gradient(90deg, #224438 0%, #c69a52 50%, #224438 100%);
+  height: 3px;
+  background: linear-gradient(90deg, var(--green) 0%, var(--gold) 65%, var(--green) 100%);
 }
 
 .lx-card-eyebrow {
   display: inline-block;
   margin-bottom: 6px;
-  color: #8c6a32;
+  color: #8b6a35;
   font-family: var(--mono);
-  font-size: 9.5px;
+  font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.12em;
 }
@@ -3211,46 +3180,47 @@ button.workflow-item:hover .workflow-arrow {
   margin: 0 0 6px;
   color: var(--ink);
   font-family: var(--serif);
-  font-size: 28px;
+  font-size: 27px;
   font-weight: 500;
   letter-spacing: -0.02em;
 }
 
 .lx-card-head p {
-  margin: 0 0 16px;
+  margin: 0 0 18px;
   color: var(--muted);
   font-size: 13px;
+  line-height: 1.45;
 }
 
 .lx-role-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 7px;
+  gap: 8px;
   margin-bottom: 10px;
 }
 
 .lx-role-card {
   display: grid;
   gap: 2px;
-  padding: 8px 9px;
-  border: 1px solid #e1dcd0;
-  border-radius: 10px;
-  background: #f8f5ee;
+  padding: 9px 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #faf9f5;
   color: var(--ink);
   text-align: left;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
 }
 
 .lx-role-card strong {
-  font-size: 11.5px;
-  font-weight: 700;
+  font-size: 12px;
+  font-weight: 600;
 }
 
 .lx-role-card span {
   color: var(--muted);
   font-family: var(--mono);
-  font-size: 9px;
+  font-size: 9.5px;
 }
 
 .lx-role-card:hover {
@@ -3260,49 +3230,50 @@ button.workflow-item:hover .workflow-arrow {
 
 .lx-role-card.is-active {
   border-color: var(--green);
-  background: linear-gradient(145deg, #224438 0%, #173027 100%);
+  background: var(--green);
   color: #ffffff;
-  box-shadow: 0 6px 16px rgba(34, 68, 56, 0.25);
 }
 
 .lx-role-card.is-active span {
-  color: #ebd09d;
+  color: #e8d5af;
 }
 
 .lx-role-banner {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 8px;
-  margin-bottom: 14px;
-  padding: 8px 11px;
-  border-radius: 9px;
-  background: #f6efe1;
+  margin-bottom: 16px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  background: var(--gold-soft);
   border: 1px solid #ead9ba;
   color: #564120;
-  font-size: 11.5px;
+  font-size: 12px;
+  line-height: 1.4;
 }
 
 .lx-role-dot {
-  width: 7px;
-  height: 7px;
-  flex: 0 0 7px;
+  width: 6px;
+  height: 6px;
+  margin-top: 5px;
+  flex: 0 0 6px;
   border-radius: 50%;
-  background: #b0884a;
+  background: var(--gold);
 }
 
 .lx-error {
-  margin-bottom: 12px;
-  padding: 9px 11px;
-  border-radius: 9px;
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  border-radius: 8px;
   background: #fdf2ef;
   border: 1px solid #e6b8ac;
   color: #8f351e;
-  font-size: 12px;
+  font-size: 12.5px;
 }
 
 .lx-form {
   display: grid;
-  gap: 12px;
+  gap: 14px;
 }
 
 .lx-row-2 {
@@ -3318,7 +3289,7 @@ button.workflow-item:hover .workflow-arrow {
 
 .lx-field label {
   color: #364038;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 600;
 }
 
@@ -3327,7 +3298,7 @@ button.workflow-item:hover .workflow-arrow {
   height: 41px;
   padding: 0 12px;
   border: 1px solid #d7d2c6;
-  border-radius: 9px;
+  border-radius: 8px;
   background: #fcfaf4;
   color: var(--ink);
   font-size: 13.5px;
@@ -3372,27 +3343,30 @@ button.workflow-item:hover .workflow-arrow {
   cursor: pointer;
 }
 
+.lx-pw-toggle:hover {
+  background: #e6e1d5;
+}
+
 .lx-submit {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
   height: 44px;
-  margin-top: 4px;
+  margin-top: 2px;
   border: 0;
-  border-radius: 10px;
-  background: linear-gradient(135deg, #224438 0%, #162e25 100%);
+  border-radius: 9px;
+  background: var(--green);
   color: #ffffff;
   font-size: 13.5px;
   font-weight: 600;
   cursor: pointer;
-  box-shadow: 0 8px 20px rgba(34, 68, 56, 0.28);
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  transition: background 0.15s ease, transform 0.12s ease;
 }
 
 .lx-submit:hover:not(:disabled) {
+  background: var(--green-dark);
   transform: translateY(-1px);
-  box-shadow: 0 11px 24px rgba(34, 68, 56, 0.34);
 }
 
 .lx-submit:disabled {
@@ -3410,48 +3384,142 @@ button.workflow-item:hover .workflow-arrow {
   border-top: 1px solid var(--line);
   color: var(--muted);
   font-family: var(--mono);
-  font-size: 10px;
-}
-
-.lx-card-foot code {
-  padding: 1px 5px;
-  border-radius: 4px;
-  background: #f0ede4;
-  color: var(--ink);
+  font-size: 10.5px;
 }
 
 .lx-retry {
-  padding: 4px 9px;
+  padding: 4px 10px;
   border: 1px solid var(--line);
   border-radius: 6px;
   background: #f6f4ee;
   color: var(--ink);
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 600;
   cursor: pointer;
 }
 
 .lx-bottom-bar {
-  position: relative;
-  z-index: 2;
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
   width: 100%;
   max-width: 1280px;
   margin: 0 auto;
-  padding: 12px 32px 20px;
-  justify-content: space-between;
-  gap: 12px;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-  color: rgba(246, 244, 238, 0.62);
-  font-family: var(--mono);
-  font-size: 10px;
-  letter-spacing: 0.05em;
+  padding: 18px 32px 26px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 18px;
+  border-top: 1px solid var(--line);
 }
 
-.lx-bottom-bar strong {
-  margin-right: 6px;
-  color: #e8c98e;
+.lx-pillar {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.lx-pillar-num {
+  display: grid;
+  width: 26px;
+  height: 26px;
+  flex: 0 0 26px;
+  place-items: center;
+  border-radius: 6px;
+  background: var(--gold-soft);
+  color: #7a5c2a;
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.lx-pillar strong {
+  display: block;
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.lx-pillar small {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+@media (max-width: 1024px) {
+  .lx-stage {
+    grid-template-columns: 1fr;
+    gap: 28px;
+    padding: 28px 24px;
+  }
+
+  .lx-auth-col {
+    justify-content: flex-start;
+  }
+
+  .lx-card {
+    max-width: 520px;
+  }
+
+  .lx-bottom-bar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 18px 24px 24px;
+  }
+
+  .lx-topbar {
+    padding: 16px 24px;
+  }
+}
+
+@media (max-width: 640px) {
+  .lx-topbar {
+    padding: 14px 16px;
+  }
+
+  .lx-site-summary {
+    display: none;
+  }
+
+  .lx-stage {
+    padding: 22px 16px;
+  }
+
+  .lx-board {
+    padding: 14px;
+  }
+
+  .lx-board-head {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .lx-style-switch,
+  .lx-row-2 {
+    grid-template-columns: 1fr;
+  }
+
+  .lx-role-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .lx-card {
+    padding: 24px 18px 20px;
+  }
+
+  .lx-bottom-bar {
+    grid-template-columns: 1fr;
+    padding: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lx-style-btn,
+  .lx-size-pill,
+  .lx-qty-cell,
+  .lx-role-card,
+  .lx-field input,
+  .lx-submit {
+    transition: none !important;
+    transform: none !important;
+  }
 }
 
 .sidebar-footer {
