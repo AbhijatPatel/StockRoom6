@@ -117,7 +117,7 @@ export class SorService {
     const [sites, variants] = await Promise.all([
       this.prisma.site.findMany({
         where: { companyId: actor.companyId, id: { in: siteIds } },
-        select: { id: true, code: true, name: true },
+        select: { id: true, code: true, name: true, type: true },
       }),
       this.prisma.itemVariant.findMany({
         where: { companyId: actor.companyId, id: { in: skuIds } },
@@ -146,6 +146,7 @@ export class SorService {
         siteId: lot.siteId,
         siteCode: site?.code ?? null,
         siteName: site?.name ?? null,
+        siteType: site?.type ?? null,
         skuId: lot.skuId,
         skuCode: variant?.code ?? null,
         styleId: variant?.style.id ?? null,
@@ -368,7 +369,7 @@ export class SorService {
     const [sites, variants] = await Promise.all([
       this.prisma.site.findMany({
         where: { companyId: actor.companyId, id: { in: siteIds } },
-        select: { id: true, code: true, name: true },
+        select: { id: true, code: true, name: true, type: true },
       }),
       this.prisma.itemVariant.findMany({
         where: { companyId: actor.companyId, id: { in: skuIds } },
@@ -408,7 +409,8 @@ export class SorService {
   }
 
   async returnDueReport(actor: AuthContext, dueBefore?: Date) {
-    const lots = await this.listLots(actor, dueBefore ? { dueBefore } : undefined);
+    const allLots = await this.listLots(actor, dueBefore ? { dueBefore } : undefined);
+    const lots = allLots.filter((lot) => lot.siteType !== "OUTLET");
     const bySupplier = new Map<
       string,
       {

@@ -194,6 +194,7 @@ async function main() {
       supplier: "Jaipur Bridal Loom",
       season: "WEDDING-26",
       defaultMrp: 18500,
+      sorOnly: true,
       colours: [{ name: "Crimson", firstReceiptAt: freshDate }],
     },
     {
@@ -204,6 +205,7 @@ async function main() {
       supplier: "Surat Zari Exports",
       season: "WEDDING-26",
       defaultMrp: 14900,
+      sorOnly: true,
       colours: [{ name: "Ivory", firstReceiptAt: freshDate }],
     },
   ];
@@ -286,49 +288,69 @@ async function main() {
           primaryVariants.push({ id: variant.id, code: skuCode, styleId: style.id });
         }
 
-        const existingOpening = await prisma.stockMovement.findFirst({
-          where: {
-            companyId: company.id,
-            skuId: variant.id,
-            type: "OPENING",
-            reason: "kashvi-seed-opening",
-          },
-        });
-        if (!existingOpening) {
-          await prisma.$transaction(async (tx) => {
-            await ledger.openingMovement(tx, {
+        if (!("sorOnly" in sc && sc.sorOnly)) {
+          const existingOpening = await prisma.stockMovement.findFirst({
+            where: {
               companyId: company.id,
               skuId: variant.id,
-              siteId: gdnId,
-              quantityDelta: 12,
+              type: "OPENING",
               reason: "kashvi-seed-opening",
-              userId: adminUserId,
-            });
-            await ledger.openingMovement(tx, {
-              companyId: company.id,
-              skuId: variant.id,
-              siteId: s1Id,
-              quantityDelta: 4,
-              reason: "kashvi-seed-opening",
-              userId: adminUserId,
-            });
-            await ledger.openingMovement(tx, {
-              companyId: company.id,
-              skuId: variant.id,
-              siteId: s2Id,
-              quantityDelta: 3,
-              reason: "kashvi-seed-opening",
-              userId: adminUserId,
-            });
-            await ledger.openingMovement(tx, {
-              companyId: company.id,
-              skuId: variant.id,
-              siteId: outId,
-              quantityDelta: 2,
-              reason: "kashvi-seed-opening",
-              userId: adminUserId,
-            });
+            },
           });
+          if (!existingOpening) {
+            await prisma.$transaction(async (tx) => {
+              await ledger.openingMovement(tx, {
+                companyId: company.id,
+                skuId: variant.id,
+                siteId: gdnId,
+                quantityDelta: 12,
+                reason: "kashvi-seed-opening",
+                userId: adminUserId,
+              });
+              await ledger.openingMovement(tx, {
+                companyId: company.id,
+                skuId: variant.id,
+                siteId: s1Id,
+                quantityDelta: 4,
+                reason: "kashvi-seed-opening",
+                userId: adminUserId,
+              });
+              await ledger.openingMovement(tx, {
+                companyId: company.id,
+                skuId: variant.id,
+                siteId: s2Id,
+                quantityDelta: 3,
+                reason: "kashvi-seed-opening",
+                userId: adminUserId,
+              });
+              await ledger.openingMovement(tx, {
+                companyId: company.id,
+                skuId: variant.id,
+                siteId: outId,
+                quantityDelta: 2,
+                reason: "kashvi-seed-opening",
+                userId: adminUserId,
+              });
+            });
+          }
+        } else {
+          // Ensure SOR-only lehengas have 0 owned stock even if previously seeded
+          const balances = await prisma.stockBalance.findMany({
+            where: { companyId: company.id, skuId: variant.id, onHand: { gt: 0 } },
+          });
+          for (const bal of balances) {
+            await prisma.$transaction(async (tx) => {
+              await ledger.postMovement(tx, {
+                companyId: company.id,
+                skuId: variant.id,
+                siteId: bal.siteId,
+                type: "ADJUSTMENT",
+                quantityDelta: -bal.onHand,
+                reason: "sor-only-owned-cleanup",
+                userId: adminUserId,
+              });
+            });
+          }
         }
       }
     }
