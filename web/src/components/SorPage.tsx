@@ -12,7 +12,14 @@ import {
 } from "../api/modules";
 
 export default function SorPage() {
-  const [dueBefore, setDueBefore] = useState("2026-02-15");
+  const [dueBefore, setDueBefore] = useState(() => {
+  const today = new Date();
+  const year = today.getFullYear();
+  const february15 = new Date(year, 1, 15);
+  const nextYear = today <= february15 ? year : year + 1;
+
+  return `${nextYear}-02-15`;
+});
   const [report, setReport] = useState<SorReturnDueReport | null>(null);
   const [returns, setReturns] = useState<SupplierReturnRecord[]>([]);
   const [sites, setSites] = useState<SiteRecord[]>([]);
