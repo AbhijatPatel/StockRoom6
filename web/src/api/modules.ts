@@ -85,6 +85,7 @@ export interface PurchaseOrderRecord {
 export interface CountSessionRecord {
   id: string;
   siteId: string;
+  locationId: string | null;
   rackLabel: string;
   status: string;
   countedByUserId: string;
@@ -371,6 +372,7 @@ export async function listCountSessions(): Promise<CountSessionRecord[]> {
 
 export async function submitRackCount(input: {
   siteId: string;
+  locationId?: string;
   rackLabel: string;
   lines: Array<{ skuId: string; observedQuantity: number }>;
 }) {

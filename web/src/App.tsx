@@ -771,7 +771,7 @@ export default function App() {
         ) : activeView === "transfers" ? (
           <TransfersPage />
         ) : activeView === "counts" ? (
-          <CountsPage />
+          <CountsPage user={userSession} />
         ) : activeView === "holds" ? (
           <HoldsTailorPage />
         ) : activeView === "ageing" ? (

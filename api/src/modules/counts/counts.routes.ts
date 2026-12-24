@@ -15,7 +15,7 @@ const submitCountSchema = z.object({
     .array(
       z.object({
         skuId: uuid,
-        observedQuantity: z.number().int().min(0),
+        observedQuantity: z.number().int().min(0).max(2_147_483_647),
         reason: z.enum(MANUAL_ADJUSTMENT_REASONS).optional(),
         reasonNote: z.string().trim().max(500).optional(),
       }),

@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import type { StoredUserSession } from "../api/client";
 import {
   approveRackCount,
   listCountSessions,
@@ -20,11 +21,12 @@ const ADJUSTMENT_REASONS = [
   "other",
 ] as const;
 
-export default function CountsPage() {
+export default function CountsPage({ user }: { user: StoredUserSession }) {
   const [sites, setSites] = useState<SiteRecord[]>([]);
   const [products, setProducts] = useState<ProductStyle[]>([]);
   const [sessions, setSessions] = useState<CountSessionRecord[]>([]);
   const [siteId, setSiteId] = useState("");
+  const [locationId, setLocationId] = useState("");
   const [rackLabel, setRackLabel] = useState("Rack A-1");
   const [skuId, setSkuId] = useState("");
   const [observedQuantity, setObservedQuantity] = useState("0");
@@ -32,6 +34,7 @@ export default function CountsPage() {
   const [noteBySession, setNoteBySession] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
   async function loadAll() {
     try {
@@ -43,7 +46,8 @@ export default function CountsPage() {
       setSites(s);
       setProducts(p);
       setSessions(c);
-      if (!siteId && s[0]) setSiteId(s[0].id);
+      const firstSite = s.find((site) => user.siteIds.includes(site.id));
+      if (!siteId && firstSite) setSiteId(firstSite.id);
       const firstVariant = p.flatMap((prod) => prod.variants)[0];
       if (!skuId && firstVariant) setSkuId(firstVariant.id);
     } catch (reason) {
@@ -63,18 +67,27 @@ export default function CountsPage() {
   );
   const variantLabelById = new Map(allVariants.map((v) => [v.id, v.label]));
   const siteLabelById = new Map(sites.map((s) => [s.id, `${s.code ?? s.name} (${s.name})`]));
+  const locationNameById = new Map(
+    sites.flatMap((site) => site.locations.map((location) => [location.id, location.name] as const)),
+  );
+  const countSites = sites.filter((site) => user.siteIds.includes(site.id));
+  const locations = countSites.find((site) => site.id === siteId)?.locations ?? [];
+  const canDecide = ["administrator", "godown_in_charge", "store_manager"].includes(user.role);
 
   async function handleSubmitCount(e: FormEvent) {
     e.preventDefault();
+    if (busy) return;
+    setBusy(true);
     setError(null);
     setStatusMessage(null);
     try {
       const qty = Number(observedQuantity);
-      if (!Number.isInteger(qty) || qty < 0) {
+      if (!observedQuantity.trim() || !Number.isInteger(qty) || qty < 0 || qty > 2_147_483_647) {
         throw new Error("Observed quantity must be a non-negative integer.");
       }
       const res = await submitRackCount({
         siteId,
+        locationId: locationId || undefined,
         rackLabel: rackLabel.trim(),
         lines: [{ skuId, observedQuantity: qty }],
       });
@@ -88,10 +101,14 @@ export default function CountsPage() {
       await loadAll();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Failed to submit count.");
+    } finally {
+      setBusy(false);
     }
   }
 
   async function handleDecision(countId: string, action: "APPROVE" | "REJECT") {
+    if (busy) return;
+    setBusy(true);
     setError(null);
     setStatusMessage(null);
     try {
@@ -102,6 +119,9 @@ export default function CountsPage() {
       await loadAll();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Count decision failed.");
+      await loadAll();
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -131,13 +151,26 @@ export default function CountsPage() {
           <form className="stacked-form" onSubmit={handleSubmitCount}>
             <label>
               <span>Site</span>
-              <select value={siteId} onChange={(e) => setSiteId(e.target.value)} required>
-                {sites.map((s) => (
+              <select value={siteId} onChange={(e) => {
+                setSiteId(e.target.value);
+                setLocationId("");
+              }} required>
+                {countSites.map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.code ?? s.name} — {s.name}
                   </option>
                 ))}
               </select>
+            </label>
+            <label>
+              <span>Saved location</span>
+              <select value={locationId} onChange={(e) => setLocationId(e.target.value)}>
+                <option value="">No saved location</option>
+                {locations.map((location) => (
+                  <option key={location.id} value={location.id}>{location.name}</option>
+                ))}
+              </select>
+              <small>Stock is compared against the site-wide quantity for this SKU.</small>
             </label>
             <label>
               <span>Rack Label</span>
@@ -156,12 +189,13 @@ export default function CountsPage() {
               <input
                 type="number"
                 min={0}
+                max={2_147_483_647}
                 value={observedQuantity}
                 onChange={(e) => setObservedQuantity(e.target.value)}
                 required
               />
             </label>
-            <button className="primary-btn" type="submit">Submit Blind Count</button>
+            <button className="primary-btn" type="submit" disabled={busy || !siteId}>Submit Blind Count</button>
           </form>
         </article>
 
@@ -182,6 +216,9 @@ export default function CountsPage() {
                     <strong>{s.rackLabel} · {siteLabelById.get(s.siteId) ?? s.siteId}</strong>
                     <span className="quiet-tag">{s.status}</span>
                   </div>
+                  {s.locationId && locationNameById.has(s.locationId) && (
+                    <small>Location: {locationNameById.get(s.locationId)}</small>
+                  )}
                   {s.lines.map((line) => (
                     <div key={line.id} className="count-line-meta">
                       <span>{variantLabelById.get(line.skuId) ?? line.skuId}</span>
@@ -193,7 +230,7 @@ export default function CountsPage() {
                       </span>
                     </div>
                   ))}
-                  {s.status === "PENDING_APPROVAL" && (
+                  {s.status === "PENDING_APPROVAL" && canDecide && (
                     <div className="count-actions">
                       <select
                         value={reasonBySession[s.id] ?? "miscount"}
@@ -214,6 +251,7 @@ export default function CountsPage() {
                       />
                       <button
                         type="button"
+                        disabled={busy}
                         className="primary-btn"
                         onClick={() => void handleDecision(s.id, "APPROVE")}
                       >
@@ -221,6 +259,7 @@ export default function CountsPage() {
                       </button>
                       <button
                         type="button"
+                        disabled={busy}
                         className="secondary-btn"
                         onClick={() => void handleDecision(s.id, "REJECT")}
                       >

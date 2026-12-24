@@ -1,7 +1,11 @@
 import { Prisma, type PrismaClient } from "@prisma/client";
 import { AppError } from "../../middleware/errors.js";
 import { requireRole, requireSiteAccess } from "../auth/auth.service.js";
-import { LedgerService } from "../ledger/ledger.service.js";
+import {
+  InsufficientStockError,
+  LedgerService,
+  ReservedStockError,
+} from "../ledger/ledger.service.js";
 import {
   MANUAL_ADJUSTMENT_REASONS,
   type ManualAdjustmentReason,
@@ -35,10 +39,17 @@ export class CountsService {
   ) {}
 
   async listCounts(actor: AuthContext, siteId?: string) {
+    if (siteId && actor.role !== "administrator" && actor.role !== "godown_in_charge") {
+      requireSiteAccess(actor, siteId);
+    }
     const sessions = await this.prisma.countSession.findMany({
       where: {
         companyId: actor.companyId,
-        ...(siteId ? { siteId } : {}),
+        ...(siteId
+          ? { siteId }
+          : actor.role === "administrator" || actor.role === "godown_in_charge"
+            ? {}
+            : { siteId: { in: actor.siteIds } }),
       },
       orderBy: [{ countedAt: "desc" }],
       include: { lines: true },
@@ -72,6 +83,9 @@ export class CountsService {
     });
     if (!session) {
       throw new AppError(404, "NOT_FOUND", "Count session not found.");
+    }
+    if (actor.role !== "administrator" && actor.role !== "godown_in_charge") {
+      requireSiteAccess(actor, session.siteId);
     }
 
     if (actor.role === "store_staff") {
@@ -110,17 +124,20 @@ export class CountsService {
     }
 
     const skuIds = input.lines.map((line) => line.skuId);
+    if (new Set(skuIds).size !== skuIds.length) {
+      throw new AppError(400, "VALIDATION_ERROR", "Each SKU may appear only once in a count.");
+    }
     const variants = await this.prisma.itemVariant.findMany({
       where: { companyId: actor.companyId, id: { in: skuIds } },
       select: { id: true },
     });
-    if (variants.length !== new Set(skuIds).size) {
+    if (variants.length !== skuIds.length) {
       throw new AppError(404, "NOT_FOUND", "One or more SKUs were not found in your company.");
     }
 
     if (input.locationId) {
       const location = await this.prisma.location.findFirst({
-        where: { id: input.locationId, companyId: actor.companyId, siteId: input.siteId },
+        where: { id: input.locationId, companyId: actor.companyId, siteId: input.siteId, isActive: true },
       });
       if (!location) {
         throw new AppError(404, "NOT_FOUND", "Rack location not found at site.");
@@ -325,9 +342,10 @@ export class CountsService {
             },
           });
 
+          const reasonPrefix = `count:${session.rackLabel}:${chosenReason}`;
           const reasonText = chosenNote
-            ? `count:${session.rackLabel}:${chosenReason} (${chosenNote})`
-            : `count:${session.rackLabel}:${chosenReason}`;
+            ? `${reasonPrefix} (${Array.from(chosenNote).slice(0, 497 - reasonPrefix.length).join("")})`
+            : reasonPrefix;
 
           const movement = await ledger.postMovement(tx, {
             companyId: actor.companyId,
@@ -355,7 +373,18 @@ export class CountsService {
         return { updatedSession: approved, committedMovements: movements };
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
-    );
+    ).catch((error: unknown) => {
+      if (error instanceof ReservedStockError) {
+        throw new AppError(409, "STOCK_HELD_OR_AT_TAILOR", error.message);
+      }
+      if (error instanceof InsufficientStockError) {
+        throw new AppError(409, "INSUFFICIENT_STOCK", error.message);
+      }
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2034") {
+        throw new AppError(409, "COUNT_DECISION_CONFLICT", "Stock or the count changed during this decision. Refresh and try again if the count is still pending.");
+      }
+      throw error;
+    });
 
     for (const movement of committedMovements) {
       await ledger.publishCommittedMovement(movement);
