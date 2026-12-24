@@ -105,7 +105,7 @@ export default function LoginPage({
       <header className="lx-topbar">
         <div className="lx-brand">
           <div className="lx-emblem-frame">
-            <img src="/stockroom-logo.png" alt="StockRoom logo" className="lx-emblem" />
+            <img src="/favicon.png" alt="StockRoom logo" className="lx-emblem" />
           </div>
           <div className="lx-brand-copy">
             <strong>StockRoom</strong>

@@ -2349,13 +2349,13 @@ p {
 }
 
 .brand-logo-emblem {
-  width: 44px;
-  min-width: 44px;
-  height: 44px;
-  flex: 0 0 44px;
-  border-radius: 50%;
-  object-fit: cover;
-  box-shadow: 0 4px 12px rgba(8, 36, 92, 0.18);
+  width: 42px;
+  min-width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
+  border-radius: 10px;
+  object-fit: contain;
+  box-shadow: 0 4px 12px rgba(34, 68, 56, 0.18);
   transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -2736,16 +2736,13 @@ button.workflow-item:hover .workflow-arrow {
   place-items: center;
   overflow: hidden;
   border-radius: 10px;
-  background: #ffffff;
-  border: 1px solid var(--line);
   box-shadow: var(--shadow-sm);
 }
 
 .lx-emblem {
-  width: 34px;
-  height: 34px;
-  object-fit: cover;
-  transform: scale(1.14);
+  width: 40px;
+  height: 40px;
+  object-fit: contain;
 }
 
 .lx-brand-copy strong {

@@ -405,7 +405,7 @@ export default function App() {
           <span className="brand-logo-card brand-lockup-3d">
             <img
               className="brand-logo-emblem"
-              src="/stockroom-logo.png"
+              src="/favicon.png"
               alt="StockRoom logo"
             />
             <span className="brand-wordmark">
