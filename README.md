@@ -330,7 +330,7 @@ All endpoints are served under `/api/v1` (except `/health`, which also responds 
 
 - **Live Web Application:** [https://stockroom6-web-2qd8.onrender.com](https://stockroom6-web-2qd8.onrender.com)
 - **Live API Health Endpoint:** [https://stockroom6-api-jdoq.onrender.com/api/v1/health](https://stockroom6-api-jdoq.onrender.com/api/v1/health) *(Render free-tier instances may take ~20–30 seconds on cold start)*
-- **90-Second Product Demo Video:** [`demo-video/stockroom-demo.mp4`](demo-video/stockroom-demo.mp4) *(1920×1080, 30 fps, narrated walkthrough covering Login, Inventory, Receiving, Transfers, Counts, Holds & Tailor, Ageing >90d, Sale-or-Return, Data Import & Admin)*
+- **90-Second Product Demo Video (YouTube):** [Watch on YouTube](https://youtu.be/zLEi0kgWUhM) · Local MP4: [`demo-video/stockroom-demo.mp4`](demo-video/stockroom-demo.mp4) *(1920×1080, 30 fps, narrated walkthrough covering Login, Inventory, Receiving, Transfers, Counts, Holds & Tailor, Ageing >90d, Sale-or-Return, Data Import & Admin)*
 
 **Architecture Overview (`docs/images/stockroom-architecture.png`):**
 
