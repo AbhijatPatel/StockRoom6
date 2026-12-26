@@ -89,8 +89,9 @@ const holdExpiryTimer = setInterval(() => {
 }, 60_000);
 holdExpiryTimer.unref();
 
-httpServer.listen(env.PORT, "0.0.0.0", () => {
-  console.log(`StockRoom API listening on port ${env.PORT}`);
+const listenPort = Number(env.PORT);
+httpServer.listen(listenPort, "0.0.0.0", () => {
+  console.log(`StockRoom API listening on port ${listenPort}`);
 });
 
 let shuttingDown = false;
