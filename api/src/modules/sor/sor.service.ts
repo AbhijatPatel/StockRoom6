@@ -188,6 +188,41 @@ export class SorService {
         }
         requireSiteAccess(actor, lot.siteId);
 
+        const [activeHolds, activeTailor] = await Promise.all([
+          tx.customerHold.aggregate({
+            where: {
+              companyId: actor.companyId,
+              skuId: lot.skuId,
+              siteId: lot.siteId,
+              status: "ACTIVE",
+            },
+            _sum: { quantity: true },
+          }),
+          tx.tailorAllocation.aggregate({
+            where: {
+              companyId: actor.companyId,
+              skuId: lot.skuId,
+              siteId: lot.siteId,
+              status: "AT_TAILOR",
+            },
+            _sum: { quantity: true },
+          }),
+        ]);
+        const reservedQty =
+          (activeHolds._sum.quantity ?? 0) + (activeTailor._sum.quantity ?? 0);
+        const lotRemaining =
+          lot.quantityReceived - lot.quantitySold - lot.quantityReturned;
+        const sellableQty = Math.max(0, lotRemaining - reservedQty);
+        if (input.quantity > sellableQty) {
+          throw new AppError(
+            409,
+            "SOR_RESERVED_STOCK",
+            reservedQty > 0
+              ? `Only ${sellableQty} piece(s) available to sell (${reservedQty} on customer hold or at tailor until released).`
+              : `Only ${lotRemaining} Sale-or-Return piece(s) remaining in this lot.`,
+          );
+        }
+
         const updatedRows = await tx.$executeRaw`
           UPDATE "sor_lots"
           SET "quantity_sold" = "quantity_sold" + ${input.quantity},
