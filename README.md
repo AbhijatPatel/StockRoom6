@@ -17,7 +17,7 @@
   <img src="https://img.shields.io/badge/TypeScript-5.7-3178C6?logo=typescript&logoColor=white" alt="TypeScript 5.7" />
   <img src="https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white" alt="PostgreSQL 16" />
   <img src="https://img.shields.io/badge/Redis-7%20%2B%20BullMQ-DC382D?logo=redis&logoColor=white" alt="Redis 7 + BullMQ" />
-  <a href="https://stockroom6-web-2qd8.onrender.com">
+  <a href="https://stockroom6-web.onrender.com">
     <img src="https://img.shields.io/badge/Live%20Demo-Render-46E3B7?logo=render&logoColor=black" alt="Live Deployment on Render" />
   </a>
 </p>
@@ -119,8 +119,8 @@ StockRoom solves these problems through four architectural pillars:
 
 ```mermaid
 flowchart TD
-    Client["Web Client (React 18 + Vite)<br/>stockroom6-web-2qd8.onrender.com"]
-    API["Express API + Socket.IO Server<br/>Node.js 22 · stockroom6-api-jdoq.onrender.com"]
+    Client["Web Client (React 18 + Vite)<br/>stockroom6-web.onrender.com"]
+    API["Express API + Socket.IO Server<br/>Node.js 22 · stockroom6-api.onrender.com"]
     Auth["Auth & RBAC Middleware<br/>scrypt + HMAC-SHA256 JWT + Site Scope"]
     Modules["Domain Modules<br/>ledger · receiving · transfers · counts<br/>holds · ageing · sor · catalogue · orgs · imports"]
     Queue["Redis 7 + BullMQ Queues<br/>imports · transfer-challans"]
@@ -328,8 +328,8 @@ All endpoints are served under `/api/v1` (except `/health`, which also responds 
 
 ## 13. Screenshots and Demo
 
-- **Live Web Application:** [https://stockroom6-web-2qd8.onrender.com](https://stockroom6-web-2qd8.onrender.com)
-- **Live API Health Endpoint:** [https://stockroom6-api-jdoq.onrender.com/api/v1/health](https://stockroom6-api-jdoq.onrender.com/api/v1/health) *(Render free-tier instances may take ~20–30 seconds on cold start)*
+- **Live Web Application:** [https://stockroom6-web.onrender.com](https://stockroom6-web.onrender.com)
+- **Live API Health Endpoint:** [https://stockroom6-api.onrender.com/health](https://stockroom6-api.onrender.com/health) *(Render free-tier instances may take ~20–30 seconds on cold start)*
 - **90-Second Product Demo Video (YouTube):** [Watch on YouTube](https://youtu.be/zLEi0kgWUhM) · Local MP4: [`demo-video/stockroom-demo.mp4`](demo-video/stockroom-demo.mp4) *(1920×1080, 30 fps, narrated walkthrough covering Login, Inventory, Receiving, Transfers, Counts, Holds & Tailor, Ageing >90d, Sale-or-Return, Data Import & Admin)*
 
 **Architecture Overview (`docs/images/stockroom-architecture.png`):**
@@ -496,14 +496,16 @@ All **17 test suites** in `api/test/` run automatically via GitHub Actions (`.gi
 
 ---
 
-## 21. Team Members / Contributors
+## 21. Team No. 6 — Final module split
 
-| Member | Module Ownership |
+| Member | Module ownership |
 | --- | --- |
-| **Abhijat Patel** | Ledger, Transfers & Challans |
-| **Shashank Kashyap** | Counts, Holds & Live Updates |
-| **Tushar Ashok Popalghat** | Organisation, Auth & Data Loader |
-| **Kagithala Vishnu Sai** | Item Master, Receiving & Ageing |
+| Shashank Kashyap | Counts & Live Updates + Render staging deployment |
+| Tushar Ashok Popalghat | Organisation & Data Loader |
+| Kagithala Vishnu Sai (KV) | Item Master & Receiving |
+| Abhijat Patel | Ledger & Transfers |
+
+[Project report](PROJECT_REPORT.md)
 
 ---
 
