@@ -427,7 +427,11 @@ export default function TransfersPage() {
         </aside>
       </section>
       ) : tab === "receive" ? (
-        <TransferReceivePanel initialTransfer={handoffTransfer} />
+        <TransferReceivePanel
+          initialTransfer={handoffTransfer}
+          sites={sites}
+          products={products}
+        />
       ) : (
         <section className="workspace-split">
           <article className="panel">

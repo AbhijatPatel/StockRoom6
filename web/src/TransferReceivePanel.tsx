@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
+  type ProductStyle,
+  type SiteRecord,
+} from "./api/modules";
+import {
   closeTransfer,
   dispatchDraftTransfer,
   enqueueChallan,
@@ -22,6 +26,8 @@ interface ReceiveLineDraft {
 
 interface TransferReceivePanelProps {
   initialTransfer: TransferRecord | null;
+  sites?: SiteRecord[];
+  products?: ProductStyle[];
 }
 
 function buildLineDrafts(
@@ -51,7 +57,28 @@ function shortUuid(value: string): string {
 
 export default function TransferReceivePanel({
   initialTransfer,
+  sites = [],
+  products = [],
 }: TransferReceivePanelProps) {
+  function siteCodeLabel(siteId: string): string {
+    const site = sites.find((s) => s.id === siteId);
+    return site?.code ?? site?.name ?? shortUuid(siteId);
+  }
+
+  function siteFullLabel(siteId: string): string {
+    const site = sites.find((s) => s.id === siteId);
+    return site ? `${site.code ?? site.name} — ${site.name}` : shortUuid(siteId);
+  }
+
+  function skuLabel(skuId: string): string {
+    for (const product of products) {
+      const variant = product.variants.find((v) => v.id === skuId);
+      if (variant) {
+        return `${product.code ?? product.name} · ${variant.colour} / ${variant.size}`;
+      }
+    }
+    return shortUuid(skuId);
+  }
   const [statusFilter, setStatusFilter] = useState<TransferStatus | "ALL">("ALL");
   const [transfers, setTransfers] = useState<TransferRecord[]>([]);
   const [listLoading, setListLoading] = useState(false);
@@ -512,7 +539,7 @@ export default function TransferReceivePanel({
                   </div>
                   <div className="transfer-queue-meta">
                     <span>
-                      {shortUuid(item.fromSiteId)} → {shortUuid(item.toSiteId)}
+                      {siteCodeLabel(item.fromSiteId)} → {siteCodeLabel(item.toSiteId)}
                     </span>
                     <span>
                       {item.lines.length} line{item.lines.length === 1 ? "" : "s"}
@@ -549,8 +576,8 @@ export default function TransferReceivePanel({
             <div>
               <dt>Route</dt>
               <dd>
-                <code>{shortUuid(selected.fromSiteId)}</code> →{" "}
-                <code>{shortUuid(selected.toSiteId)}</code>
+                <strong>{siteFullLabel(selected.fromSiteId)}</strong> →{" "}
+                <strong>{siteFullLabel(selected.toSiteId)}</strong>
               </dd>
             </div>
             <div>
@@ -652,7 +679,7 @@ export default function TransferReceivePanel({
                     <div className="receive-line-card" key={line.id}>
                       <div className="receive-line-header">
                         <strong>Line {index + 1}</strong>
-                        <code>{line.skuId}</code>
+                        <span>{skuLabel(line.skuId)}</span>
                         <span className="quiet-tag">
                           Sent {line.quantityDispatched} pcs
                         </span>
@@ -828,7 +855,7 @@ export default function TransferReceivePanel({
                     <div className="receive-line-card" key={line.id}>
                       <div className="receive-line-header">
                         <strong>Line {index + 1}</strong>
-                        <code>{line.skuId}</code>
+                        <span>{skuLabel(line.skuId)}</span>
                         <span className="quiet-tag">
                           {received} / {line.quantityDispatched} received
                         </span>
