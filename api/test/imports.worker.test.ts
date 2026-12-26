@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import dotenv from "dotenv";
 import { PrismaClient } from "@prisma/client";
 import request from "supertest";
-import * as XLSX from "xlsx";
+import writeXlsxFile from "write-excel-file/node";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../src/app.js";
 import { env } from "../src/config/env.js";
@@ -72,41 +72,50 @@ describe("BullMQ stock data loader worker", () => {
         .expect(200);
       const token = login.body.token as string;
 
-      const wb = XLSX.utils.book_new();
-      const ws = XLSX.utils.json_to_sheet([
-        {
-          STYLE_CD: "WK2-101",
-          DESC: "Clean Kurti",
-          CLR: "Maroon",
-          SZ: "M",
-          SEASON: "AW26",
-          MRP: 1999,
-          GDN: 7,
-          RCPT_DT: "2026-10-01",
-        },
-        {
-          STYLE_CD: "WK2-102-2XL",
-          DESC: "Normalized Kurti",
-          CLR: "Mehroon",
-          SZ: "2XL",
-          SEASON: "AW26",
-          MRP: "1499/-",
-          GDN: 5,
-          RCPT_DT: "14-11-26",
-        },
-        {
-          STYLE_CD: "WK2-BAD-NEG",
-          DESC: "Negative Row",
-          CLR: "Black",
-          SZ: "L",
-          MRP: 999,
-          GDN: -2,
-        },
+      const xlsxFile = await writeXlsxFile([
+        [
+          { value: "STYLE_CD" },
+          { value: "DESC" },
+          { value: "CLR" },
+          { value: "SZ" },
+          { value: "SEASON" },
+          { value: "MRP" },
+          { value: "GDN" },
+          { value: "RCPT_DT" },
+        ],
+        [
+          { value: "WK2-101" },
+          { value: "Clean Kurti" },
+          { value: "Maroon" },
+          { value: "M" },
+          { value: "AW26" },
+          { value: 1999 },
+          { value: 7 },
+          { value: "2026-10-01" },
+        ],
+        [
+          { value: "WK2-102-2XL" },
+          { value: "Normalized Kurti" },
+          { value: "Mehroon" },
+          { value: "2XL" },
+          { value: "AW26" },
+          { value: "1499/-" },
+          { value: 5 },
+          { value: "14-11-26" },
+        ],
+        [
+          { value: "WK2-BAD-NEG" },
+          { value: "Negative Row" },
+          { value: "Black" },
+          { value: "L" },
+          { value: null },
+          { value: 999 },
+          { value: -2 },
+          { value: null },
+        ],
       ]);
-      XLSX.utils.book_append_sheet(wb, ws, "Stock");
-      const contentBase64 = (
-        XLSX.write(wb, { type: "buffer", bookType: "xlsx" }) as Buffer
-      ).toString("base64");
+      const buffer = await xlsxFile.toBuffer();
+      const contentBase64 = buffer.toString("base64");
 
       async function waitForCompletion(jobId: string) {
         const deadline = Date.now() + 8_000;

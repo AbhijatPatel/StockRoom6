@@ -1,4 +1,4 @@
-import * as XLSX from "xlsx";
+import writeXlsxFile from "write-excel-file/node";
 import { describe, expect, it } from "vitest";
 import {
   normalizeImportRows,
@@ -97,15 +97,28 @@ describe("imports normalizer (Kashvi stock dump rules)", () => {
     expect(rows[5]?.reason).toMatch(/Negative stock/i);
   });
 
-  it("parses xlsx workbooks into normalized rows", () => {
-    const wb = XLSX.utils.book_new();
-    const ws = XLSX.utils.json_to_sheet([
-      { STYLE_CD: "KR-2001", DESC: "Gown", CLR: "NVY", SZ: "F/S", MRP: "3499/-", GDN: 6 },
+  it("parses xlsx workbooks into normalized rows", async () => {
+    const xlsxFile = await writeXlsxFile([
+      [
+        { value: "STYLE_CD" },
+        { value: "DESC" },
+        { value: "CLR" },
+        { value: "SZ" },
+        { value: "MRP" },
+        { value: "GDN" },
+      ],
+      [
+        { value: "KR-2001" },
+        { value: "Gown" },
+        { value: "NVY" },
+        { value: "F/S" },
+        { value: "3499/-" },
+        { value: 6 },
+      ],
     ]);
-    XLSX.utils.book_append_sheet(wb, ws, "Stock");
-    const buffer = XLSX.write(wb, { type: "buffer", bookType: "xlsx" }) as Buffer;
+    const buffer = await xlsxFile.toBuffer();
 
-    const parsed = parseSpreadsheetBuffer(buffer);
+    const parsed = await parseSpreadsheetBuffer(buffer);
     const normalized = normalizeImportRows(parsed);
     expect(normalized).toHaveLength(1);
     expect(normalized[0]?.normalizedColour).toBe("Navy");

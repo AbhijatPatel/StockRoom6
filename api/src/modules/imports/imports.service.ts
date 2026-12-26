@@ -63,7 +63,7 @@ export class ImportsService {
       "Importing stock files requires administrator, godown in-charge, or merchandiser permissions.",
     );
 
-    const rawRecords = this.decodeRecords(payload);
+    const rawRecords = await this.decodeRecords(payload);
     const serialized = JSON.stringify(rawRecords);
     const fileHash = createHash("sha256").update(serialized).digest("hex");
 
@@ -394,7 +394,7 @@ export class ImportsService {
     }
   }
 
-  private decodeRecords(payload: EnqueueImportPayload): Array<Record<string, unknown>> {
+  private async decodeRecords(payload: EnqueueImportPayload): Promise<Array<Record<string, unknown>>> {
     if (payload.rows && payload.rows.length > 0) {
       return payload.rows;
     }

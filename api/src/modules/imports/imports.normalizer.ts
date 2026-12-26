@@ -1,4 +1,4 @@
-import * as XLSX from "xlsx";
+import readXlsxFile from "read-excel-file/node";
 import { normalizeCanonicalSize } from "../catalogue/catalogue.service.js";
 
 export type ImportRowOutcome = "LOADED_AS_IS" | "LOADED_WITH_CORRECTION" | "SKIPPED";
@@ -489,18 +489,88 @@ export function normalizeImportRows(
   });
 }
 
-export function parseSpreadsheetBuffer(buffer: Buffer): Array<Record<string, unknown>> {
-  const workbook = XLSX.read(buffer, { type: "buffer", cellDates: false });
-  const firstSheetName = workbook.SheetNames[0];
-  if (!firstSheetName) {
+function parseCsvRows(text: string): Array<Record<string, unknown>> {
+  const lines: string[][] = [];
+  let row: string[] = [];
+  let cell = "";
+  let inQuotes = false;
+
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i]!;
+    if (inQuotes) {
+      if (ch === '"') {
+        if (text[i + 1] === '"') {
+          cell += '"';
+          i += 1;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        cell += ch;
+      }
+      continue;
+    }
+
+    if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ",") {
+      row.push(cell);
+      cell = "";
+    } else if (ch === "\r" || ch === "\n") {
+      if (ch === "\r" && text[i + 1] === "\n") {
+        i += 1;
+      }
+      row.push(cell);
+      if (row.some((v) => v.length > 0)) {
+        lines.push(row);
+      }
+      row = [];
+      cell = "";
+    } else {
+      cell += ch;
+    }
+  }
+
+  row.push(cell);
+  if (row.some((v) => v.length > 0)) {
+    lines.push(row);
+  }
+
+  if (lines.length < 2) {
     return [];
   }
-  const sheet = workbook.Sheets[firstSheetName];
-  if (!sheet) {
+
+  const headers = lines[0]!.map((h) => h.trim());
+  return lines.slice(1).map((values) => {
+    const record: Record<string, unknown> = {};
+    for (let i = 0; i < headers.length; i += 1) {
+      const header = headers[i];
+      if (!header) continue;
+      record[header] = values[i] ?? "";
+    }
+    return record;
+  });
+}
+
+export async function parseSpreadsheetBuffer(buffer: Buffer): Promise<Array<Record<string, unknown>>> {
+  const isZipXlsx = buffer.length >= 2 && buffer[0] === 0x50 && buffer[1] === 0x4b;
+  if (!isZipXlsx) {
+    return parseCsvRows(buffer.toString("utf8"));
+  }
+
+  const rows = await readXlsxFile(buffer);
+  if (rows.length < 2) {
     return [];
   }
-  return XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, {
-    defval: "",
-    raw: true,
+  const headers = rows[0]!.map((cell) => (cell == null ? "" : String(cell).trim()));
+  return rows.slice(1).map((values) => {
+    const record: Record<string, unknown> = {};
+    for (let i = 0; i < headers.length; i += 1) {
+      const header = headers[i];
+      if (!header) continue;
+      const value = values[i];
+      record[header] = value == null ? "" : value;
+    }
+    return record;
   });
 }
