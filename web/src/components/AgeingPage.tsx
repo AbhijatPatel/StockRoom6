@@ -2,20 +2,27 @@ import { useEffect, useState } from "react";
 import {
   downloadAgeingPdf,
   fetchAgeingList,
+  listSorLots,
   moveAgeingToOutlet,
   type AgeingItemRecord,
+  type SorLotRecord,
 } from "../api/modules";
 
 export default function AgeingPage() {
   const [items, setItems] = useState<AgeingItemRecord[]>([]);
+  const [sorLots, setSorLots] = useState<SorLotRecord[]>([]);
   const [outletName, setOutletName] = useState<string>("OUT");
   const [error, setError] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
   async function loadAgeing() {
     try {
-      const report = await fetchAgeingList();
+      const [report, lots] = await Promise.all([
+        fetchAgeingList(),
+        listSorLots().catch(() => [] as SorLotRecord[]),
+      ]);
       setItems(report.items);
+      setSorLots(lots);
       if (report.outletSite) {
         setOutletName(`${report.outletSite.code} (${report.outletSite.name})`);
       }
@@ -114,6 +121,58 @@ export default function AgeingPage() {
                         Move to Outlet
                       </button>
                     </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginTop: 18 }}>
+        <div className="panel-heading">
+          <div>
+            <p className="eyebrow">SALE-OR-RETURN (CONSIGNMENT) — SEPARATE FROM OWNED AGEING</p>
+            <h3>Sale-or-Return Lehenga Stock (Tracked Apart)</h3>
+            <p className="heading-copy">
+              Consignment pieces are excluded from owned-stock ageing totals above and governed by supplier return-due dates.
+            </p>
+          </div>
+        </div>
+        {sorLots.length === 0 ? (
+          <p className="muted-copy">No Sale-or-Return consignment lots recorded.</p>
+        ) : (
+          <div className="stock-grid-scroll">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Style</th>
+                  <th>Colour / Size</th>
+                  <th>Supplier</th>
+                  <th>Site</th>
+                  <th>Received</th>
+                  <th>Sold</th>
+                  <th>Returned</th>
+                  <th>Returnable Due</th>
+                  <th>Return Due Date</th>
+                </tr>
+              </thead>
+              <tbody>
+                {sorLots.map((lot) => (
+                  <tr key={lot.id}>
+                    <td>
+                      <strong>{lot.styleCode ?? "SOR"}</strong>
+                      <br />
+                      <small>{lot.styleName ?? lot.skuCode ?? "Consignment"}</small>
+                    </td>
+                    <td>{lot.colour ?? "—"} / {lot.size ?? "—"}</td>
+                    <td>{lot.supplier}</td>
+                    <td>{lot.siteCode ?? "—"} — {lot.siteName ?? ""}</td>
+                    <td>{lot.quantityReceived}</td>
+                    <td>{lot.quantitySold}</td>
+                    <td>{lot.quantityReturned}</td>
+                    <td><strong>{lot.remainingDue}</strong></td>
+                    <td><span className="quiet-tag">{lot.returnDueDate.slice(0, 10)}</span></td>
                   </tr>
                 ))}
               </tbody>
