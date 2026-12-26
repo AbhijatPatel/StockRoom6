@@ -263,6 +263,23 @@ export default function HoldsTailorPage() {
           </form>
 
           <div className="line-list" style={{ marginTop: 14 }}>
+            {(() => {
+              const byTailor = new Map<string, number>();
+              for (const a of allocations) {
+                if (a.status === "AT_TAILOR") {
+                  byTailor.set(a.tailorName, (byTailor.get(a.tailorName) ?? 0) + a.quantity);
+                }
+              }
+              if (byTailor.size === 0) return null;
+              return (
+                <div className="status-banner" style={{ marginBottom: 4 }}>
+                  <strong>Pieces held by tailor:</strong>{" "}
+                  {Array.from(byTailor.entries())
+                    .map(([name, qty]) => `${name} (${qty} pc)`)
+                    .join(" · ")}
+                </div>
+              );
+            })()}
             {allocations.map((a) => (
               <div key={a.id} className="line-row-card">
                 <div>
