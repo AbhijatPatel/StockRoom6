@@ -1,61 +1,59 @@
-# StockRoom6 Inventory Management System
+# StockRoom — Project Report
 
-**LogicVeda project submission · Team No. 6**
+**Team No. 6 · LogicVeda Project Submission**  
+**Client:** Kashvi Apparel Retail, Indore (Nikhil Jain)  
+**Live Application:** [https://stockroom6-web-2qd8.onrender.com](https://stockroom6-web-2qd8.onrender.com)  
+**API Health:** [https://stockroom6-api-jdoq.onrender.com/api/v1/health](https://stockroom6-api-jdoq.onrender.com/api/v1/health)  
+**Demo Video:** [https://youtu.be/zLEi0kgWUhM](https://youtu.be/zLEi0kgWUhM) · Full PDF Report: [`project-report/StockRoom_Complete_Project_Report.pdf`](project-report/StockRoom_Complete_Project_Report.pdf)
 
-Kashvi Apparel Retail, Indore
+---
 
-## Project overview
+## 1. Project Overview
 
-StockRoom6 tracks garments across Kashvi's Palda godown, five Indore stores and the Dewas Naka outlet. Staff can look up a style by colour and size, see where each variant is held and trace changes back to the receipts, transfers or approved adjustments that caused them.
+**StockRoom** is a multi-tenant, role-scoped apparel inventory management system built for **Kashvi Apparel Retail** across seven Indore locations: Palda Godown (`GDN`), five retail stores (`S1`–`S5`), and Dewas Naka Outlet (`OUT`). Staff track every garment by **Style × Colour × Size × Site**, backed by an append-only movement ledger, serializable PostgreSQL transactions, BullMQ background workers, and real-time Socket.IO updates.
 
-## Problem and solution
+---
 
-Kashvi's style-level totals could hide a shortage of a particular size at one store. A physical count also needed to preserve what staff found while a supervisor investigated a difference.
+## 2. Problem Statement & Implemented Solutions
 
-| Operational problem | How StockRoom6 handles it |
+| Operational Problem | How StockRoom Solves It |
 | --- | --- |
-| A supplier delivers only part of an order | Receiving records each delivery against the purchase order. Receiving three of five sets leaves two open. The API rejects deliveries above the remaining quantity. |
-| A store needs a particular colour and size | The stock grid shows each SKU by site. It deducts customer holds and pieces at the tailor from available stock. |
-| Goods have left the godown but have yet to reach a store | Dispatch and receipt are separate events. The transfer tracks stock in transit and records any shortfall at receipt. |
-| A rack count differs from the ledger | Staff record what they find. A match closes the count. A variance waits for approval, and rejection leaves stock unchanged. |
+| Style-level totals hide size shortages | Colour × Size (`S, M, L, XL, XXL, Free`) × Site grid showing `On Hand`, `In Transit`, `On Hold`, `At Tailor`, and `Available = On Hand − On Hold − At Tailor`. |
+| Partial PO deliveries & over-receipts | `1-2-2-2-1` set-ratio expansion on POs and GRNs; rejects receipts exceeding remaining PO quantity (`HTTP 409`). |
+| Unverified inter-site transfers | Three-step `DRAFT → DISPATCHED → RECEIVED` flow with reserved-stock guards, single-receive locking, shortfall closure, and PDF delivery challans. |
+| Unaudited rack counts | Blind count entry hides expected quantities from staff; Store Managers approve/reject variances capped at `<= 2` units. |
+| Holds & tailor pieces oversold | 3-day customer holds (`+2d` manager extension) and tailor allocations lock pieces out of transferable/sellable stock and show per-tailor active counts. |
+| Slow-moving stock (>90 days) | Ageing `>90d` flags non-outlet owned stock, exports printable PDFs, and supports 1-click transfer to Dewas Naka Outlet (`OUT`). |
+| Sale-or-Return (SOR) consignment mixing | `LG-201` and `LG-208` are stored in dedicated `SorLot` / `SorMovement` tables, tagged `OWNED` vs. `SOR` in the UI, blocked from sale when held/at tailor (`409`), shown separately on Ageing, and summarized in a 15 Feb supplier due report (excluding `OUT`). |
+| Messy spreadsheet stock dumps | Idempotent BullMQ worker (`read-excel-file`) normalizes colour/size/date variants and logs row-level outcomes (`LOADED_AS_IS`, `LOADED_CORRECTED`, `SKIPPED`). |
 
-For example, if the system shows **10 pieces** and staff count **7**, the variance is **−3**. On-hand stays at 10 until an authorised reviewer approves the count. Approval records one adjustment of −3 and brings the balance to 7. The original movement history remains available for audit.
+---
 
-## Tech stack
+## 3. Technology Stack
 
-| Layer | Technology and purpose |
+| Layer | Technologies |
 | --- | --- |
-| Web application | React 18, TypeScript and Vite for stock lookup, entry forms and approval queues |
-| API | Node.js 22, Express and Zod for authenticated requests, permissions and input validation |
-| Storage | PostgreSQL and Prisma for company-scoped data, transactions and the movement ledger |
-| Live updates and jobs | Socket.IO for stock notifications, Redis and BullMQ for imports and transfer documents |
-| Verification and hosting | Vitest, Supertest and GitHub Actions for checks, with a Render static site and web service for staging |
+| **Frontend** | React 18, TypeScript, Vite, Socket.IO Client |
+| **Backend API** | Node.js 22, Express, Zod, PDFKit, Socket.IO |
+| **Database** | PostgreSQL 16 + Prisma ORM (`31` models, serializable transactions) |
+| **Queues & Imports** | Redis 7, BullMQ, `read-excel-file` |
+| **CI/CD & Hosting** | Docker Compose, GitHub Actions, Render (`render.yaml`) |
 
-## Team contributions
+---
 
-| Team No. 6 member | Module responsibility |
+## 4. Verification & Quality Assurance
+
+- **Unit & Integration Tests (Vitest):** Local unit suites (`auth-service.test.ts`, `challan-pdf.test.ts`, `health.test.ts`, `imports-normalizer.test.ts`) pass `14/14`; full PostgreSQL 16 + Redis 7 integration suites (50-parallel-entry ledger, multi-company `404` isolation, PO over-receipt, single-receive transfer, counts, holds, ageing, and SOR) run in GitHub Actions CI.
+- **Security Hardening:** Resolved CodeQL alerts (sanitized port logging and least-privilege CI workflow permissions) and replaced vulnerable `xlsx` with `read-excel-file`.
+- **Live Staging Verification:** End-to-end Chrome walkthrough verified across all 9 workspaces on `https://stockroom6-web-2qd8.onrender.com/` with `200`/`304` responses and zero application JS errors.
+
+---
+
+## 5. Team No. 6 Contributions
+
+| Member | Primary Modules & Deliverables |
 | --- | --- |
-| Shashank Kashyap | Counts & Live Updates + Render staging deployment |
-| Tushar Ashok Popalghat | Organisation & Data Loader |
-| Kagithala Vishnu Sai (KV) | Item Master & Receiving |
-| Abhijat Patel | Ledger & Transfers |
-
-## Render staging verification
-
-The Render Blueprint connects the web application to the Express API and supplies the API with PostgreSQL and Redis connection details. The API runs Prisma migrations before startup. Render checks the API at `/health`.
-
-| Check | Result |
-| --- | --- |
-| [Staging application](https://stockroom6-web-2qd8.onrender.com) | The HTML and JavaScript bundle both returned HTTP 200. The bundle references the staging API shown below. |
-| [API health](https://stockroom6-api-jdoq.onrender.com/api/v1/health) | HTTP 200 with `status: "ok"` and `service: "stockroom-api"`. |
-
-The remaining manual check is to sign in, record a variance and confirm that the stock card changes only after approval. A second session should receive the update without a page refresh.
-
-## Challenges and learnings
-
-- **Preventing duplicate adjustments.** Two reviewers can act on the same pending count. The approval transaction and concurrency test demonstrate how to apply a variance once and give the second reviewer a conflict response.
-- **Keeping company data separate.** A valid SKU or site identifier alone cannot establish access. The API checks company ownership and site permissions, and live updates use company-specific rooms.
-- **Testing partial deliveries.** Reading the purchase order back after a rejected receipt checks that the stored quantity stayed intact. An HTTP error code alone would miss a partial write.
-- **Verifying staging.** A successful health response shows the API can answer requests. A signed-in stock lookup and a second browser session exercise database access and live updates.
-
-**Supporting materials** · [Product walkthrough](https://youtu.be/zLEi0kgWUhM) · [Source repository](https://github.com/AbhijatPatel/StockRoom6)
+| **Abhijat Patel** | Append-only Ledger, Inter-site Transfers & Challans, Sale-or-Return (SOR) isolation, Frontend UI/UX & Staging Coordination |
+| **Shashank Kashyap** | Blind Counts & Variance Approval, Socket.IO Live Updates, Render Staging & Submission Docs |
+| **Tushar Ashok Popalghat** | Organisation & Auth, Multi-Company Isolation Tests, Data Loader & Catalogue |
+| **Kagithala Vishnu Sai** | Item Master, PO Partial & Over-Receipt Tests, SOR 15 Feb Due Date & Release Tagging |
