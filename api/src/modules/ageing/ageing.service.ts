@@ -25,6 +25,22 @@ export interface AgeingItemRow {
   thresholdDays: number;
 }
 
+export interface SorAgeingItemRow {
+  sorLotId: string;
+  skuId: string;
+  styleCode: string;
+  styleName: string;
+  colourCode: string;
+  sizeCode: string;
+  supplier: string;
+  siteId: string;
+  siteCode: string;
+  siteName: string;
+  remainingDue: number;
+  returnDueDate: Date;
+  ageDays: number;
+}
+
 export class AgeingService {
   constructor(private readonly dependencies: TransferDependencies) {}
 
@@ -35,6 +51,7 @@ export class AgeingService {
     asOf: Date;
     outletSite: { id: string; code: string; name: string } | null;
     items: AgeingItemRow[];
+    sorItems: SorAgeingItemRow[];
   }> {
     const prisma = this.dependencies.prisma;
     const asOf = options?.asOf ?? new Date();
@@ -162,12 +179,49 @@ export class AgeingService {
         a.siteCode.localeCompare(b.siteCode),
     );
 
+    const sorLots = await prisma.sorLot.findMany({
+      where: {
+        companyId: actor.companyId,
+        ...(options?.siteId ? { siteId: options.siteId } : {}),
+      },
+      orderBy: [{ returnDueDate: "asc" }, { supplier: "asc" }],
+    });
+    const siteById = new Map(sites.map((s) => [s.id, s]));
+    const sorItems: SorAgeingItemRow[] = [];
+    for (const lot of sorLots) {
+      const remainingDue =
+        lot.quantityReceived - lot.quantitySold - lot.quantityReturned;
+      if (remainingDue <= 0) continue;
+      const meta = variantMetaById.get(lot.skuId);
+      const site = siteById.get(lot.siteId);
+      if (!meta || !site) continue;
+      const ageDays = Math.floor(
+        (asOf.getTime() - lot.createdAt.getTime()) / DAY_MS,
+      );
+      sorItems.push({
+        sorLotId: lot.id,
+        skuId: lot.skuId,
+        styleCode: meta.styleCode,
+        styleName: meta.styleName,
+        colourCode: meta.colour,
+        sizeCode: meta.size,
+        supplier: lot.supplier,
+        siteId: site.id,
+        siteCode: site.code ?? site.name,
+        siteName: site.name,
+        remainingDue,
+        returnDueDate: lot.returnDueDate,
+        ageDays,
+      });
+    }
+
     return {
       asOf,
       outletSite: outletSite
         ? { id: outletSite.id, code: outletSite.code ?? outletSite.name, name: outletSite.name }
         : null,
       items,
+      sorItems,
     };
   }
 

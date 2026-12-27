@@ -253,6 +253,65 @@ describe("Sale-or-Return (SOR) lehenga stock & 15 Feb return-due report", () => 
       await expect(
         prisma.$executeRaw`DELETE FROM "sor_movements" WHERE "id" = ${sorMv.id}::uuid`,
       ).rejects.toThrow("append-only");
+
+      // 9. Mixed OWNED + SOR on the same SKU & site: explicit SALE_OR_RETURN hold & tailor leave owned StockBalance untouched
+      await prisma.stockBalance.upsert({
+        where: {
+          companyId_skuId_siteId: {
+            companyId: companyA.id,
+            skuId: lehengaSku.id,
+            siteId: siteA.id,
+          },
+        },
+        create: {
+          companyId: companyA.id,
+          skuId: lehengaSku.id,
+          siteId: siteA.id,
+          onHand: 4,
+        },
+        update: { onHand: 4 },
+      });
+
+      const sorHoldRes = await request(app)
+        .post("/api/v1/holds")
+        .set("Authorization", `Bearer ${tokenA}`)
+        .send({
+          siteId: siteA.id,
+          skuId: lehengaSku.id,
+          quantity: 1,
+          customerName: "Mixed Test Customer",
+          customerPhone: "9876543210",
+          ownershipType: "SALE_OR_RETURN",
+        })
+        .expect(201);
+      expect(sorHoldRes.body.hold.ownershipType).toBe("SALE_OR_RETURN");
+
+      const sorTailorRes = await request(app)
+        .post("/api/v1/tailor")
+        .set("Authorization", `Bearer ${tokenA}`)
+        .send({
+          siteId: siteA.id,
+          skuId: lehengaSku.id,
+          quantity: 1,
+          tailorName: "Master Irfan",
+          dueBackAt: "2026-02-10",
+          ownershipType: "SALE_OR_RETURN",
+        })
+        .expect(201);
+      expect(sorTailorRes.body.allocation.ownershipType).toBe("SALE_OR_RETURN");
+
+      const ownedAfterSorOps = await prisma.stockBalance.findUniqueOrThrow({
+        where: {
+          companyId_skuId_siteId: {
+            companyId: companyA.id,
+            skuId: lehengaSku.id,
+            siteId: siteA.id,
+          },
+        },
+      });
+      expect(ownedAfterSorOps.onHand).toBe(4);
+      expect(ownedAfterSorOps.onHold).toBe(0);
+      expect(ownedAfterSorOps.atTailor).toBe(0);
     } finally {
       await prisma.company.updateMany({
         where: { id: { in: [companyA.id, companyB.id] } },
