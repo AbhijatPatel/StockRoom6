@@ -436,6 +436,7 @@ model CustomerHold {
   placedAt         DateTime  @default(now()) @map("placed_at") @db.Timestamptz(6)
   expiresAt        DateTime  @map("expires_at") @db.Timestamptz(6)
   extendedCount    Int       @default(0) @map("extended_count")
+  ownershipType    String    @default("OWNED") @map("ownership_type") @db.VarChar(20)
   status           String    @default("ACTIVE") @db.VarChar(20)
   releasedAt       DateTime? @map("released_at") @db.Timestamptz(6)
   releasedByUserId String?   @map("released_by_user_id") @db.Uuid
@@ -456,6 +457,7 @@ model TailorAllocation {
   tailorName        String    @map("tailor_name") @db.VarChar(120)
   dueBackAt         DateTime  @map("due_back_at") @db.Timestamptz(6)
   note              String?   @db.VarChar(500)
+  ownershipType     String    @default("OWNED") @map("ownership_type") @db.VarChar(20)
   status            String    @default("AT_TAILOR") @db.VarChar(20)
   allocatedByUserId String    @map("allocated_by_user_id") @db.Uuid
   allocatedAt       DateTime  @default(now()) @map("allocated_at") @db.Timestamptz(6)

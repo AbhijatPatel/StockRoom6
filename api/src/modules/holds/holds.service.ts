@@ -37,22 +37,24 @@ export async function expireDueHolds(
       if (updated.count === 0) {
         return null;
       }
-      const existingBalance = await tx.stockBalance.findUnique({
-        where: {
-          companyId_skuId_siteId: {
-            companyId: hold.companyId,
-            skuId: hold.skuId,
-            siteId: hold.siteId,
-          },
-        },
-      });
-      if (existingBalance) {
-        await tx.stockBalance.update({
-          where: { id: existingBalance.id },
-          data: {
-            onHold: Math.max(0, existingBalance.onHold - hold.quantity),
+      if (hold.ownershipType !== "SALE_OR_RETURN") {
+        const existingBalance = await tx.stockBalance.findUnique({
+          where: {
+            companyId_skuId_siteId: {
+              companyId: hold.companyId,
+              skuId: hold.skuId,
+              siteId: hold.siteId,
+            },
           },
         });
+        if (existingBalance) {
+          await tx.stockBalance.update({
+            where: { id: existingBalance.id },
+            data: {
+              onHold: Math.max(0, existingBalance.onHold - hold.quantity),
+            },
+          });
+        }
       }
       return tx.customerHold.findUnique({ where: { id: hold.id } });
     });
@@ -125,12 +127,13 @@ export class HoldsService {
 
     const hold = await this.prisma.$transaction(
       async (tx) => {
-        const available = await this.lockAndGetAvailable(
-          tx,
-          actor.companyId,
-          input.skuId,
-          input.siteId,
-        );
+        const { ownershipType, available } =
+          await this.resolveOwnershipAndAvailable(
+            tx,
+            actor.companyId,
+            input.skuId,
+            input.siteId,
+          );
         if (available < input.quantity) {
           throw new AppError(
             409,
@@ -139,18 +142,20 @@ export class HoldsService {
           );
         }
 
-        await tx.stockBalance.update({
-          where: {
-            companyId_skuId_siteId: {
-              companyId: actor.companyId,
-              skuId: input.skuId,
-              siteId: input.siteId,
+        if (ownershipType === "OWNED") {
+          await tx.stockBalance.update({
+            where: {
+              companyId_skuId_siteId: {
+                companyId: actor.companyId,
+                skuId: input.skuId,
+                siteId: input.siteId,
+              },
             },
-          },
-          data: {
-            onHold: { increment: input.quantity },
-          },
-        });
+            data: {
+              onHold: { increment: input.quantity },
+            },
+          });
+        }
 
         return tx.customerHold.create({
           data: {
@@ -158,6 +163,7 @@ export class HoldsService {
             siteId: input.siteId,
             skuId: input.skuId,
             quantity: input.quantity,
+            ownershipType,
             customerName: input.customerName.trim(),
             customerPhone: input.customerPhone.trim(),
             placedByUserId: actor.userId,
@@ -238,20 +244,22 @@ export class HoldsService {
           throw new AppError(409, "HOLD_NOT_ACTIVE", "Customer hold is not active.");
         }
 
-        const balance = await tx.stockBalance.findUnique({
-          where: {
-            companyId_skuId_siteId: {
-              companyId: actor.companyId,
-              skuId: hold.skuId,
-              siteId: hold.siteId,
+        if (hold.ownershipType !== "SALE_OR_RETURN") {
+          const balance = await tx.stockBalance.findUnique({
+            where: {
+              companyId_skuId_siteId: {
+                companyId: actor.companyId,
+                skuId: hold.skuId,
+                siteId: hold.siteId,
+              },
             },
-          },
-        });
-        if (balance) {
-          await tx.stockBalance.update({
-            where: { id: balance.id },
-            data: { onHold: Math.max(0, balance.onHold - hold.quantity) },
           });
+          if (balance) {
+            await tx.stockBalance.update({
+              where: { id: balance.id },
+              data: { onHold: Math.max(0, balance.onHold - hold.quantity) },
+            });
+          }
         }
 
         return tx.customerHold.update({
@@ -332,12 +340,13 @@ export class HoldsService {
 
     const allocation = await this.prisma.$transaction(
       async (tx) => {
-        const available = await this.lockAndGetAvailable(
-          tx,
-          actor.companyId,
-          input.skuId,
-          input.siteId,
-        );
+        const { ownershipType, available } =
+          await this.resolveOwnershipAndAvailable(
+            tx,
+            actor.companyId,
+            input.skuId,
+            input.siteId,
+          );
         if (available < input.quantity) {
           throw new AppError(
             409,
@@ -346,18 +355,20 @@ export class HoldsService {
           );
         }
 
-        await tx.stockBalance.update({
-          where: {
-            companyId_skuId_siteId: {
-              companyId: actor.companyId,
-              skuId: input.skuId,
-              siteId: input.siteId,
+        if (ownershipType === "OWNED") {
+          await tx.stockBalance.update({
+            where: {
+              companyId_skuId_siteId: {
+                companyId: actor.companyId,
+                skuId: input.skuId,
+                siteId: input.siteId,
+              },
             },
-          },
-          data: {
-            atTailor: { increment: input.quantity },
-          },
-        });
+            data: {
+              atTailor: { increment: input.quantity },
+            },
+          });
+        }
 
         return tx.tailorAllocation.create({
           data: {
@@ -365,6 +376,7 @@ export class HoldsService {
             siteId: input.siteId,
             skuId: input.skuId,
             quantity: input.quantity,
+            ownershipType,
             tailorName: input.tailorName.trim(),
             dueBackAt: input.dueBackAt,
             note: input.note?.trim() ?? null,
@@ -401,22 +413,24 @@ export class HoldsService {
           throw new AppError(409, "TAILOR_ALREADY_RETURNED", "Tailor allocation is already returned.");
         }
 
-        const balance = await tx.stockBalance.findUnique({
-          where: {
-            companyId_skuId_siteId: {
-              companyId: actor.companyId,
-              skuId: allocation.skuId,
-              siteId: allocation.siteId,
-            },
-          },
-        });
-        if (balance) {
-          await tx.stockBalance.update({
-            where: { id: balance.id },
-            data: {
-              atTailor: Math.max(0, balance.atTailor - allocation.quantity),
+        if (allocation.ownershipType !== "SALE_OR_RETURN") {
+          const balance = await tx.stockBalance.findUnique({
+            where: {
+              companyId_skuId_siteId: {
+                companyId: actor.companyId,
+                skuId: allocation.skuId,
+                siteId: allocation.siteId,
+              },
             },
           });
+          if (balance) {
+            await tx.stockBalance.update({
+              where: { id: balance.id },
+              data: {
+                atTailor: Math.max(0, balance.atTailor - allocation.quantity),
+              },
+            });
+          }
         }
 
         return tx.tailorAllocation.update({
@@ -433,6 +447,71 @@ export class HoldsService {
 
     await this.publishAllocationEvent(actor.companyId, returned.skuId, returned.siteId, "TAILOR_RETURNED");
     return returned;
+  }
+
+  private async resolveOwnershipAndAvailable(
+    tx: Prisma.TransactionClient,
+    companyId: string,
+    skuId: string,
+    siteId: string,
+  ): Promise<{ ownershipType: "OWNED" | "SALE_OR_RETURN"; available: number }> {
+    const ownedAvailable = await this.lockAndGetAvailable(
+      tx,
+      companyId,
+      skuId,
+      siteId,
+    );
+    if (ownedAvailable > 0) {
+      return { ownershipType: "OWNED", available: ownedAvailable };
+    }
+
+    const sorLots = await tx.sorLot.findMany({
+      where: { companyId, skuId, siteId },
+      select: {
+        quantityReceived: true,
+        quantitySold: true,
+        quantityReturned: true,
+      },
+    });
+    const sorRemaining = sorLots.reduce(
+      (sum, lot) =>
+        sum + (lot.quantityReceived - lot.quantitySold - lot.quantityReturned),
+      0,
+    );
+    if (sorRemaining <= 0) {
+      return { ownershipType: "OWNED", available: 0 };
+    }
+
+    const [activeSorHolds, activeSorTailor] = await Promise.all([
+      tx.customerHold.aggregate({
+        where: {
+          companyId,
+          skuId,
+          siteId,
+          status: "ACTIVE",
+          ownershipType: "SALE_OR_RETURN",
+        },
+        _sum: { quantity: true },
+      }),
+      tx.tailorAllocation.aggregate({
+        where: {
+          companyId,
+          skuId,
+          siteId,
+          status: "AT_TAILOR",
+          ownershipType: "SALE_OR_RETURN",
+        },
+        _sum: { quantity: true },
+      }),
+    ]);
+    const reservedSor =
+      (activeSorHolds._sum.quantity ?? 0) +
+      (activeSorTailor._sum.quantity ?? 0);
+
+    return {
+      ownershipType: "SALE_OR_RETURN",
+      available: Math.max(0, sorRemaining - reservedSor),
+    };
   }
 
   private async lockAndGetAvailable(
