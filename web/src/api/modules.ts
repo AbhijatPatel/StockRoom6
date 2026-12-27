@@ -109,6 +109,7 @@ export interface CustomerHoldRecord {
   siteId: string;
   skuId: string;
   quantity: number;
+  ownershipType?: "OWNED" | "SALE_OR_RETURN" | string;
   customerName: string;
   customerPhone: string;
   placedAt: string;
@@ -122,6 +123,7 @@ export interface TailorAllocationRecord {
   siteId: string;
   skuId: string;
   quantity: number;
+  ownershipType?: "OWNED" | "SALE_OR_RETURN" | string;
   tailorName: string;
   dueBackAt: string;
   note: string | null;
@@ -410,6 +412,7 @@ export async function createHold(input: {
   quantity: number;
   customerName: string;
   customerPhone: string;
+  ownershipType?: "OWNED" | "SALE_OR_RETURN";
 }) {
   return apiJson<{ hold: CustomerHoldRecord }>(
     "/api/v1/holds",
@@ -458,6 +461,7 @@ export async function createTailorAllocation(input: {
   tailorName: string;
   dueBackAt: string;
   note?: string;
+  ownershipType?: "OWNED" | "SALE_OR_RETURN";
 }) {
   return apiJson<{ allocation: TailorAllocationRecord }>(
     "/api/v1/tailor",

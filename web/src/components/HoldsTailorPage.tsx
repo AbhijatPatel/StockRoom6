@@ -29,9 +29,11 @@ export default function HoldsTailorPage() {
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [holdQty, setHoldQty] = useState("1");
+  const [holdOwnership, setHoldOwnership] = useState<"" | "OWNED" | "SALE_OR_RETURN">("");
 
   const [tailorName, setTailorName] = useState("");
   const [tailorQty, setTailorQty] = useState("1");
+  const [tailorOwnership, setTailorOwnership] = useState<"" | "OWNED" | "SALE_OR_RETURN">("");
   const [dueBackAt, setDueBackAt] = useState(
     new Date(Date.now() + 2 * 86400_000).toISOString().slice(0, 10),
   );
@@ -85,6 +87,7 @@ export default function HoldsTailorPage() {
         quantity: Number(holdQty),
         customerName,
         customerPhone,
+        ...(holdOwnership ? { ownershipType: holdOwnership } : {}),
       });
       setCustomerName("");
       setCustomerPhone("");
@@ -106,6 +109,7 @@ export default function HoldsTailorPage() {
         quantity: Number(tailorQty),
         tailorName,
         dueBackAt: new Date(dueBackAt).toISOString(),
+        ...(tailorOwnership ? { ownershipType: tailorOwnership } : {}),
       });
       setTailorName("");
       setStatusMessage("Piece allocated to tailor and excluded from available stock.");
@@ -164,14 +168,29 @@ export default function HoldsTailorPage() {
                 <input type="number" min={1} value={holdQty} onChange={(e) => setHoldQty(e.target.value)} required />
               </label>
             </div>
-            <label>
-              <span>SKU Variant</span>
-              <select value={skuId} onChange={(e) => setSkuId(e.target.value)} required>
-                {allVariants.map((v) => (
-                  <option key={v.id} value={v.id}>{v.label}</option>
-                ))}
-              </select>
-            </label>
+            <div className="form-grid-2">
+              <label>
+                <span>SKU Variant</span>
+                <select value={skuId} onChange={(e) => setSkuId(e.target.value)} required>
+                  {allVariants.map((v) => (
+                    <option key={v.id} value={v.id}>{v.label}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                <span>Stock Ownership</span>
+                <select
+                  value={holdOwnership}
+                  onChange={(e) =>
+                    setHoldOwnership(e.target.value as "" | "OWNED" | "SALE_OR_RETURN")
+                  }
+                >
+                  <option value="">Auto (Detect Owned / SOR)</option>
+                  <option value="OWNED">OWNED</option>
+                  <option value="SALE_OR_RETURN">SALE_OR_RETURN (SOR)</option>
+                </select>
+              </label>
+            </div>
             <div className="form-grid-2">
               <label>
                 <span>Customer Name</span>
@@ -191,7 +210,11 @@ export default function HoldsTailorPage() {
                 <div>
                   <strong>
                     {h.customerName} ({h.customerPhone}) · {h.quantity} pc{" "}
-                    <span className="quiet-tag">{sorSkuIds.has(h.skuId) ? "SOR" : "OWNED"}</span>
+                    <span className="quiet-tag">
+                      {h.ownershipType === "SALE_OR_RETURN" || sorSkuIds.has(h.skuId)
+                        ? "SOR"
+                        : "OWNED"}
+                    </span>
                   </strong>
                   <small>
                     {variantLabelById.get(h.skuId) ?? h.skuId} @ {siteLabelById.get(h.siteId) ?? h.siteId} ·{" "}
@@ -252,18 +275,31 @@ export default function HoldsTailorPage() {
                 <input type="date" value={dueBackAt} onChange={(e) => setDueBackAt(e.target.value)} required />
               </label>
             </div>
+            <label>
+              <span>SKU Variant</span>
+              <select value={skuId} onChange={(e) => setSkuId(e.target.value)} required>
+                {allVariants.map((v) => (
+                  <option key={v.id} value={v.id}>{v.label}</option>
+                ))}
+              </select>
+            </label>
             <div className="form-grid-2">
-              <label>
-                <span>SKU Variant</span>
-                <select value={skuId} onChange={(e) => setSkuId(e.target.value)} required>
-                  {allVariants.map((v) => (
-                    <option key={v.id} value={v.id}>{v.label}</option>
-                  ))}
-                </select>
-              </label>
               <label>
                 <span>Quantity</span>
                 <input type="number" min={1} value={tailorQty} onChange={(e) => setTailorQty(e.target.value)} required />
+              </label>
+              <label>
+                <span>Stock Ownership</span>
+                <select
+                  value={tailorOwnership}
+                  onChange={(e) =>
+                    setTailorOwnership(e.target.value as "" | "OWNED" | "SALE_OR_RETURN")
+                  }
+                >
+                  <option value="">Auto (Detect Owned / SOR)</option>
+                  <option value="OWNED">OWNED</option>
+                  <option value="SALE_OR_RETURN">SALE_OR_RETURN (SOR)</option>
+                </select>
               </label>
             </div>
             <button className="primary-btn" type="submit">Allocate to Tailor</button>
@@ -292,7 +328,11 @@ export default function HoldsTailorPage() {
                 <div>
                   <strong>
                     {a.tailorName} · {a.quantity} pc{" "}
-                    <span className="quiet-tag">{sorSkuIds.has(a.skuId) ? "SOR" : "OWNED"}</span>
+                    <span className="quiet-tag">
+                      {a.ownershipType === "SALE_OR_RETURN" || sorSkuIds.has(a.skuId)
+                        ? "SOR"
+                        : "OWNED"}
+                    </span>
                   </strong>
                   <small>
                     {variantLabelById.get(a.skuId) ?? a.skuId} @ {siteLabelById.get(a.siteId) ?? a.siteId} ·{" "}
