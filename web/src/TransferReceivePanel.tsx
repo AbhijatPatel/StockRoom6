@@ -541,6 +541,7 @@ export default function TransferReceivePanel({
                     <span>
                       {siteCodeLabel(item.fromSiteId)} → {siteCodeLabel(item.toSiteId)}
                     </span>
+                    <span className="quiet-tag">OWNED</span>
                     <span>
                       {item.lines.length} line{item.lines.length === 1 ? "" : "s"}
                     </span>
@@ -556,7 +557,9 @@ export default function TransferReceivePanel({
         <article className="panel transfer-panel transfer-detail-panel">
           <div className="panel-heading">
             <div>
-              <p className="eyebrow">TRANSFER RECORD</p>
+              <p className="eyebrow">
+                TRANSFER RECORD · <span className="quiet-tag">OWNED STOCK</span>
+              </p>
               <h2>
                 {selected.challanNumber ?? `Transfer ${shortUuid(selected.id)}`}
               </h2>

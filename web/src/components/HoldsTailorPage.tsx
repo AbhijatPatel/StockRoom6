@@ -6,6 +6,7 @@ import {
   extendHoldById,
   listHolds,
   listSites,
+  listSorLots,
   listTailorAllocations,
   releaseHoldById,
   returnTailorAllocation,
@@ -21,6 +22,7 @@ export default function HoldsTailorPage() {
   const [products, setProducts] = useState<ProductStyle[]>([]);
   const [holds, setHolds] = useState<CustomerHoldRecord[]>([]);
   const [allocations, setAllocations] = useState<TailorAllocationRecord[]>([]);
+  const [sorSkuIds, setSorSkuIds] = useState<Set<string>>(new Set());
   const [siteId, setSiteId] = useState("");
   const [skuId, setSkuId] = useState("");
 
@@ -39,16 +41,18 @@ export default function HoldsTailorPage() {
 
   async function loadAll() {
     try {
-      const [s, p, h, t] = await Promise.all([
+      const [s, p, h, t, lots] = await Promise.all([
         listSites(),
         searchProducts(),
         listHolds(),
         listTailorAllocations(),
+        listSorLots().catch(() => []),
       ]);
       setSites(s);
       setProducts(p);
       setHolds(h);
       setAllocations(t);
+      setSorSkuIds(new Set(lots.map((l) => l.skuId)));
       if (!siteId && s[0]) setSiteId(s[0].id);
       const firstVariant = p.flatMap((prod) => prod.variants)[0];
       if (!skuId && firstVariant) setSkuId(firstVariant.id);
@@ -185,7 +189,10 @@ export default function HoldsTailorPage() {
             {holds.map((h) => (
               <div key={h.id} className="line-row-card">
                 <div>
-                  <strong>{h.customerName} ({h.customerPhone}) · {h.quantity} pc</strong>
+                  <strong>
+                    {h.customerName} ({h.customerPhone}) · {h.quantity} pc{" "}
+                    <span className="quiet-tag">{sorSkuIds.has(h.skuId) ? "SOR" : "OWNED"}</span>
+                  </strong>
                   <small>
                     {variantLabelById.get(h.skuId) ?? h.skuId} @ {siteLabelById.get(h.siteId) ?? h.siteId} ·{" "}
                     {h.status} · Expires {h.expiresAt.slice(0, 10)} (Ext: {h.extendedCount}/1)
@@ -283,7 +290,10 @@ export default function HoldsTailorPage() {
             {allocations.map((a) => (
               <div key={a.id} className="line-row-card">
                 <div>
-                  <strong>{a.tailorName} · {a.quantity} pc</strong>
+                  <strong>
+                    {a.tailorName} · {a.quantity} pc{" "}
+                    <span className="quiet-tag">{sorSkuIds.has(a.skuId) ? "SOR" : "OWNED"}</span>
+                  </strong>
                   <small>
                     {variantLabelById.get(a.skuId) ?? a.skuId} @ {siteLabelById.get(a.siteId) ?? a.siteId} ·{" "}
                     {a.status} · Due {a.dueBackAt.slice(0, 10)}

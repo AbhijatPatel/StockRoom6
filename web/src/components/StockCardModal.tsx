@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { listSorLots } from "../api/modules";
 import {
   fetchStockCard,
   submitDailySale,
@@ -25,6 +26,7 @@ interface StockCardModalProps {
 
 export default function StockCardModal({ row, onClose, onChanged }: StockCardModalProps) {
   const [movements, setMovements] = useState<StockCardMovement[]>([]);
+  const [isSor, setIsSor] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
@@ -35,8 +37,12 @@ export default function StockCardModal({ row, onClose, onChanged }: StockCardMod
 
   async function loadCard() {
     try {
-      const card = await fetchStockCard(row.skuId, row.siteId);
+      const [card, lots] = await Promise.all([
+        fetchStockCard(row.skuId, row.siteId),
+        listSorLots({ siteId: row.siteId }).catch(() => []),
+      ]);
       setMovements(card.movements);
+      setIsSor(lots.some((l) => l.skuId === row.skuId));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load stock card.");
     }
@@ -87,7 +93,10 @@ export default function StockCardModal({ row, onClose, onChanged }: StockCardMod
       <div className="modal-panel">
         <div className="modal-header">
           <div>
-            <p className="eyebrow">STOCK CARD · {row.siteCode ?? row.siteName ?? row.siteId}</p>
+            <p className="eyebrow">
+              STOCK CARD · {row.siteCode ?? row.siteName ?? row.siteId} ·{" "}
+              <span className="quiet-tag">{isSor ? "SOR · CONSIGNMENT" : "OWNED STOCK"}</span>
+            </p>
             <h3>{row.styleCode ?? "SKU"} · {row.colourCode} / {row.sizeCode}</h3>
           </div>
           <button type="button" className="secondary-btn" onClick={onClose}>Close</button>
