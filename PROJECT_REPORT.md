@@ -43,7 +43,7 @@
 
 ## 4. Verification & Quality Assurance
 
-- **Unit & Integration Tests (Vitest):** Local unit suites (`auth-service.test.ts`, `challan-pdf.test.ts`, `health.test.ts`, `imports-normalizer.test.ts`) pass `14/14`; full PostgreSQL 16 + Redis 7 integration suites (50-parallel-entry ledger, multi-company `404` isolation, PO over-receipt, single-receive transfer, counts, holds, ageing, and SOR) run in GitHub Actions CI.
+- **Unit & Integration Tests (Vitest):** Local unit suites (`auth-service.test.ts`, `challan-pdf.test.ts`, `health.test.ts`, `imports-normalizer.test.ts`) pass `14/14`; all `19/19` Vitest suites (`51/51` tests, including SOR holds/tailor isolation in `PR #31`–`PR #33`) pass in GitHub Actions CI with PostgreSQL 16 + Redis 7.
 - **Security Hardening:** Resolved CodeQL alerts (sanitized port logging and least-privilege CI workflow permissions) and replaced vulnerable `xlsx` with `read-excel-file`.
 - **Live Staging Verification:** End-to-end Chrome walkthrough verified across all 9 workspaces on `https://stockroom6-web-2qd8.onrender.com/` with `200`/`304` responses and zero application JS errors.
 
