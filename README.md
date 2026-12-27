@@ -163,51 +163,50 @@ flowchart LR
 ```text
 StockRoom6/
 ├── web/                               # React 18 + TypeScript + Vite frontend
-│   ├── public/                        # StockRoom logo (stockroom-logo.png) & favicon
+│   ├── public/                        # StockRoom logo & favicon
 │   └── src/
 │       ├── api/                       # Typed REST & Socket.IO clients (client.ts, modules.ts, stock.ts, realtime.ts)
 │       ├── components/                # LoginPage, ReceivingPage, CountsPage, HoldsTailorPage,
 │       │                              # AgeingPage, SorPage, ImportPage, AdminPage, StockCardModal
 │       ├── App.tsx                    # Workspace shell, auth gate, inventory matrix & navigation
 │       ├── TransfersPage.tsx          # Dispatch, receive, shortfall close, stock requests & challans
-│       ├── TransferReceivePanel.tsx   # Transfer receipt & shortfall controls
+│       ├── TransferReceivePanel.tsx   # Transfer receipt, OWNED badge & readable site/SKU labels
 │       └── style.css                  # Theme tokens, responsive layout & login command center styles
 │
 ├── api/                               # Node.js 22 + Express + TypeScript backend
+│   ├── src/
+│   │   ├── modules/                   # One folder per area:
+│   │   │   ├── auth/                  # scrypt hashing, JWT signing, active-user context, RBAC guards
+│   │   │   ├── organisations/         # Companies, sites, rack locations, staff users & access
+│   │   │   ├── catalogue/             # Styles, variants, set definitions & set breaking
+│   │   │   ├── ledger/                # Immutable movements, stock grid, stock card, POS & adjustments
+│   │   │   ├── receiving/             # Purchase orders & partial/set goods receipts
+│   │   │   ├── transfers/             # Two-step transfers, shortfall close, stock requests & challan PDFs
+│   │   │   ├── counts/                # Blind rack counts & threshold-gated approvals
+│   │   │   ├── holds/                 # 3-day customer holds, extensions, expiry & tailor allocations
+│   │   │   ├── ageing/                # >90-day ageing report, printable PDF & Move-to-Outlet
+│   │   │   ├── sor/                   # Sale-or-Return lots, movements, supplier returns & due reports
+│   │   │   └── imports/               # read-excel-file / CSV normalizer & idempotent import jobs
+│   │   ├── workers/                   # BullMQ jobs: challan.worker.ts, challan.processor.ts, imports.worker.ts
+│   │   ├── realtime/socket.ts         # Tenant-isolated Socket.IO publisher
+│   │   ├── config/env.ts              # Zod-validated environment configuration
+│   │   ├── middleware/errors.ts       # Centralized error & 404 handlers
+│   │   ├── scripts/                   # seed-kashvi.ts, create-user.ts, run-prisma.ts
+│   │   └── app.ts & server.ts         # Express app factory, Socket.IO server, workers & hold expiry sweep
 │   ├── prisma/
 │   │   ├── schema.prisma              # 31 PostgreSQL models across all domains
 │   │   └── migrations/                # SQL migrations, immutability triggers & unique constraints
-│   ├── src/
-│   │   ├── app.ts & server.ts         # Express app factory, Socket.IO server, workers & hold expiry sweep
-│   │   ├── config/env.ts              # Zod-validated environment configuration
-│   │   ├── middleware/errors.ts       # Centralized error & 404 handlers
-│   │   ├── realtime/socket.ts         # Tenant-isolated Socket.IO publisher
-│   │   ├── scripts/                   # seed-kashvi.ts, create-user.ts, run-prisma.ts
-│   │   ├── workers/                   # BullMQ processors: challan.worker.ts, challan.processor.ts, imports.worker.ts
-│   │   └── modules/                   # Modular monolith domain packages:
-│   │       ├── auth/                  # scrypt hashing, JWT signing, active-user context, RBAC guards
-│   │       ├── organisations/         # Companies, sites, rack locations, staff users & access
-│   │       ├── catalogue/             # Styles, variants, set definitions & set breaking
-│   │       ├── ledger/                # Immutable movements, stock grid, stock card, POS & adjustments
-│   │       ├── receiving/             # Purchase orders & partial/set goods receipts
-│   │       ├── transfers/             # Two-step transfers, shortfall close, stock requests & challan PDFs
-│   │       ├── counts/                # Blind rack counts & threshold-gated approvals
-│   │       ├── holds/                 # 3-day customer holds, extensions, expiry & tailor allocations
-│   │       ├── ageing/                # >90-day ageing report, printable PDF & Move-to-Outlet
-│   │       ├── sor/                   # Sale-or-Return lots, movements, supplier returns & due reports
-│   │       └── imports/               # xlsx/CSV normalizer & idempotent import jobs
-│   └── test/                          # 17 Vitest unit & integration test suites
+│   └── test/                          # 19 Vitest unit & integration test suites
 │
-├── docs/                              # Architecture diagram, design docs, staff guide & acceptance checklist
-│   └── images/stockroom-architecture.png
-├── demo-video/                        # 90-second narrated product walkthrough video
-│   └── stockroom-demo.mp4
-├── .github/workflows/ci.yml           # GitHub Actions CI (Postgres 16 + Redis 7 + typecheck + test + build)
 ├── docker-compose.yml                 # Local PostgreSQL 16 + Redis 7 containers
+├── .github/workflows/ci.yml           # GitHub Actions CI (Postgres 16 + Redis 7 + typecheck + test + build)
+├── README.md                          # Project documentation & how to run it
+├── PROJECT_REPORT.md                  # Executive project & QA summary
+├── docs/                              # Architecture diagram, design docs, staff guide & acceptance checklist
+├── demo-video/                        # 90-second narrated product walkthrough video (stockroom-demo.mp4)
 ├── render.yaml                        # Render Blueprint (API, Web static site, Postgres, Redis)
 ├── .env.example                       # Environment template (no secrets)
-├── DECISIONS.md                       # Architecture & engineering decision log
-└── README.md                          # Project documentation
+└── DECISIONS.md                       # Architecture & engineering decision log
 ```
 
 ---
