@@ -259,14 +259,14 @@ describe("Sale-or-Return (SOR) lehenga stock & 15 Feb return-due report", () => 
         where: {
           companyId_skuId_siteId: {
             companyId: companyA.id,
-            skuId: lehengaSku.id,
-            siteId: siteA.id,
+            skuId,
+            siteId: gdn.id,
           },
         },
         create: {
           companyId: companyA.id,
-          skuId: lehengaSku.id,
-          siteId: siteA.id,
+          skuId,
+          siteId: gdn.id,
           onHand: 4,
         },
         update: { onHand: 4 },
@@ -276,8 +276,8 @@ describe("Sale-or-Return (SOR) lehenga stock & 15 Feb return-due report", () => 
         .post("/api/v1/holds")
         .set("Authorization", `Bearer ${tokenA}`)
         .send({
-          siteId: siteA.id,
-          skuId: lehengaSku.id,
+          siteId: gdn.id,
+          skuId,
           quantity: 1,
           customerName: "Mixed Test Customer",
           customerPhone: "9876543210",
@@ -290,8 +290,8 @@ describe("Sale-or-Return (SOR) lehenga stock & 15 Feb return-due report", () => 
         .post("/api/v1/tailor")
         .set("Authorization", `Bearer ${tokenA}`)
         .send({
-          siteId: siteA.id,
-          skuId: lehengaSku.id,
+          siteId: gdn.id,
+          skuId,
           quantity: 1,
           tailorName: "Master Irfan",
           dueBackAt: "2026-02-10",
@@ -304,8 +304,8 @@ describe("Sale-or-Return (SOR) lehenga stock & 15 Feb return-due report", () => 
         where: {
           companyId_skuId_siteId: {
             companyId: companyA.id,
-            skuId: lehengaSku.id,
-            siteId: siteA.id,
+            skuId,
+            siteId: gdn.id,
           },
         },
       });
