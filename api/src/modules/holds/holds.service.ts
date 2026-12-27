@@ -96,6 +96,7 @@ export class HoldsService {
       customerName: string;
       customerPhone: string;
       placedAt?: Date;
+      ownershipType?: "OWNED" | "SALE_OR_RETURN";
     },
   ) {
     requireRole(
@@ -133,6 +134,7 @@ export class HoldsService {
             actor.companyId,
             input.skuId,
             input.siteId,
+            input.ownershipType,
           );
         if (available < input.quantity) {
           throw new AppError(
@@ -314,6 +316,7 @@ export class HoldsService {
       tailorName: string;
       dueBackAt: Date;
       note?: string;
+      ownershipType?: "OWNED" | "SALE_OR_RETURN";
     },
   ) {
     requireRole(
@@ -346,6 +349,7 @@ export class HoldsService {
             actor.companyId,
             input.skuId,
             input.siteId,
+            input.ownershipType,
           );
         if (available < input.quantity) {
           throw new AppError(
@@ -454,15 +458,18 @@ export class HoldsService {
     companyId: string,
     skuId: string,
     siteId: string,
+    requestedOwnership?: "OWNED" | "SALE_OR_RETURN",
   ): Promise<{ ownershipType: "OWNED" | "SALE_OR_RETURN"; available: number }> {
-    const ownedAvailable = await this.lockAndGetAvailable(
-      tx,
-      companyId,
-      skuId,
-      siteId,
-    );
-    if (ownedAvailable > 0) {
-      return { ownershipType: "OWNED", available: ownedAvailable };
+    if (requestedOwnership !== "SALE_OR_RETURN") {
+      const ownedAvailable = await this.lockAndGetAvailable(
+        tx,
+        companyId,
+        skuId,
+        siteId,
+      );
+      if (requestedOwnership === "OWNED" || ownedAvailable > 0) {
+        return { ownershipType: "OWNED", available: ownedAvailable };
+      }
     }
 
     const sorLots = await tx.sorLot.findMany({

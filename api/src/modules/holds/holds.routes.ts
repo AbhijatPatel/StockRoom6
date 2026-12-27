@@ -12,6 +12,7 @@ const createHoldSchema = z.object({
   quantity: z.number().int().positive(),
   customerName: z.string().trim().min(1).max(120),
   customerPhone: z.string().trim().min(5).max(30),
+  ownershipType: z.enum(["OWNED", "SALE_OR_RETURN"]).optional(),
 });
 
 const createTailorSchema = z.object({
@@ -21,6 +22,7 @@ const createTailorSchema = z.object({
   tailorName: z.string().trim().min(1).max(120),
   dueBackAt: z.coerce.date(),
   note: z.string().trim().max(500).optional(),
+  ownershipType: z.enum(["OWNED", "SALE_OR_RETURN"]).optional(),
 });
 
 function asyncRoute(
