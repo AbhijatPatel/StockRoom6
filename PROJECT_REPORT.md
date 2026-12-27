@@ -46,8 +46,8 @@ The Render Blueprint connects the web application to the Express API and supplie
 
 | Check | Result |
 | --- | --- |
-| [Staging application](https://stockroom6-web.onrender.com) | The HTML and JavaScript bundle both returned HTTP 200. The bundle references the staging API shown below. |
-| [API health](https://stockroom6-api.onrender.com/health) | HTTP 200 with `status: "ok"` and `service: "stockroom-api"`. The server reported 26 December 2026 at 20:13 UTC. |
+| [Staging application](https://stockroom6-web-2qd8.onrender.com) | The HTML and JavaScript bundle both returned HTTP 200. The bundle references the staging API shown below. |
+| [API health](https://stockroom6-api-jdoq.onrender.com/api/v1/health) | HTTP 200 with `status: "ok"` and `service: "stockroom-api"`. |
 
 The remaining manual check is to sign in, record a variance and confirm that the stock card changes only after approval. A second session should receive the update without a page refresh.
 
