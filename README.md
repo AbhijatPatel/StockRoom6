@@ -202,6 +202,7 @@ StockRoom6/
 ├── .github/workflows/ci.yml           # GitHub Actions CI (Postgres 16 + Redis 7 + typecheck + test + build)
 ├── README.md                          # Project documentation & how to run it
 ├── PROJECT_REPORT.md                  # Executive project & QA summary
+├── project-report/                    # Complete 15-page & internship project reports (PDF / DOCX)
 ├── docs/                              # Architecture diagram, design docs, staff guide & acceptance checklist
 ├── demo-video/                        # 90-second narrated product walkthrough video (stockroom-demo.mp4)
 ├── render.yaml                        # Render Blueprint (API, Web static site, Postgres, Redis)
@@ -504,7 +505,8 @@ All **17 test suites** in `api/test/` run automatically via GitHub Actions (`.gi
 | Kagithala Vishnu Sai (KV) | Item Master & Receiving |
 | Abhijat Patel | Ledger & Transfers |
 
-[Project report](PROJECT_REPORT.md)
+- [Complete Project Report (PDF)](project-report/StockRoom_Complete_Project_Report.pdf)
+- [Executive Project Summary (Markdown)](PROJECT_REPORT.md)
 
 ---
 
