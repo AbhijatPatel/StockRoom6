@@ -221,12 +221,12 @@ export default function AdminPage() {
 
       <section className="workspace-split">
         <article className="panel">
-          <h3>Sites & Racks</h3>
+          <h2 className="panel-title">Sites &amp; Racks</h2>
           <form className="stacked-form" onSubmit={handleCreateSite}>
             <div className="form-grid-3">
-              <input placeholder="Code (e.g. S6)" value={siteCode} onChange={(e) => setSiteCode(e.target.value)} />
-              <input placeholder="Site Name" value={siteName} onChange={(e) => setSiteName(e.target.value)} required />
-              <select value={siteType} onChange={(e) => setSiteType(e.target.value as "GODOWN" | "STORE" | "OUTLET")}>
+              <input aria-label="Site Code" placeholder="Code (e.g. S6)" value={siteCode} onChange={(e) => setSiteCode(e.target.value)} />
+              <input aria-label="Site Name" placeholder="Site Name" value={siteName} onChange={(e) => setSiteName(e.target.value)} required />
+              <select aria-label="Site Type" value={siteType} onChange={(e) => setSiteType(e.target.value as "GODOWN" | "STORE" | "OUTLET")}>
                 <option value="STORE">STORE</option>
                 <option value="GODOWN">GODOWN</option>
                 <option value="OUTLET">OUTLET</option>
@@ -237,12 +237,12 @@ export default function AdminPage() {
 
           <form className="stacked-form" style={{ marginTop: 10 }} onSubmit={handleCreateRack}>
             <div className="form-grid-2">
-              <select value={rackSiteId} onChange={(e) => setRackSiteId(e.target.value)}>
+              <select aria-label="Rack Site" value={rackSiteId} onChange={(e) => setRackSiteId(e.target.value)}>
                 {sites.map((s) => (
                   <option key={s.id} value={s.id}>{s.code ?? s.name} — {s.name}</option>
                 ))}
               </select>
-              <input placeholder="New Rack Name (e.g. R-04)" value={rackName} onChange={(e) => setRackName(e.target.value)} required />
+              <input aria-label="New Rack Name" placeholder="New Rack Name (e.g. R-04)" value={rackName} onChange={(e) => setRackName(e.target.value)} required />
             </div>
             <button className="secondary-btn" type="submit">Add Rack Location</button>
           </form>
@@ -272,18 +272,18 @@ export default function AdminPage() {
         </article>
 
         <article className="panel">
-          <h3>Staff Accounts</h3>
+          <h2 className="panel-title">Staff Accounts</h2>
           <form className="stacked-form" onSubmit={handleCreateUser}>
             <div className="form-grid-2">
-              <input placeholder="Username" value={username} onChange={(e) => setUsername(e.target.value)} required />
-              <input placeholder="Full Name" value={fullName} onChange={(e) => setFullName(e.target.value)} required />
+              <input aria-label="Username" placeholder="Username" value={username} onChange={(e) => setUsername(e.target.value)} required />
+              <input aria-label="Full Name" placeholder="Full Name" value={fullName} onChange={(e) => setFullName(e.target.value)} required />
             </div>
             <div className="form-grid-3">
-              <input type="password" placeholder="Password (6+ chars)" value={password} onChange={(e) => setPassword(e.target.value)} required />
-              <select value={role} onChange={(e) => setRole(e.target.value)}>
+              <input aria-label="Password" type="password" placeholder="Password (6+ chars)" value={password} onChange={(e) => setPassword(e.target.value)} required />
+              <select aria-label="Staff Role" value={role} onChange={(e) => setRole(e.target.value)}>
                 {ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
               </select>
-              <select value={assignedSiteId} onChange={(e) => setAssignedSiteId(e.target.value)}>
+              <select aria-label="Assigned Site" value={assignedSiteId} onChange={(e) => setAssignedSiteId(e.target.value)}>
                 {sites.map((s) => <option key={s.id} value={s.id}>{s.code ?? s.name}</option>)}
               </select>
             </div>
@@ -315,45 +315,45 @@ export default function AdminPage() {
 
       <section className="workspace-split">
         <article className="panel">
-          <h3>New Style & SKU Variant</h3>
+          <h2 className="panel-title">New Style &amp; SKU Variant</h2>
           <form className="stacked-form" onSubmit={handleCreateProduct}>
             <div className="form-grid-2">
-              <input placeholder="Style Code (KR-1099)" value={styleCode} onChange={(e) => setStyleCode(e.target.value)} required />
-              <input placeholder="Description" value={styleName} onChange={(e) => setStyleName(e.target.value)} required />
+              <input aria-label="Style Code" placeholder="Style Code (KR-1099)" value={styleCode} onChange={(e) => setStyleCode(e.target.value)} required />
+              <input aria-label="Description" placeholder="Description" value={styleName} onChange={(e) => setStyleName(e.target.value)} required />
             </div>
             <div className="form-grid-3">
-              <input placeholder="Colour" value={styleColour} onChange={(e) => setStyleColour(e.target.value)} required />
-              <input placeholder="Size" value={styleSize} onChange={(e) => setStyleSize(e.target.value)} required />
-              <input type="number" placeholder="MRP" value={styleMrp} onChange={(e) => setStyleMrp(e.target.value)} required />
+              <input aria-label="Colour" placeholder="Colour" value={styleColour} onChange={(e) => setStyleColour(e.target.value)} required />
+              <input aria-label="Size" placeholder="Size" value={styleSize} onChange={(e) => setStyleSize(e.target.value)} required />
+              <input aria-label="MRP" type="number" placeholder="MRP" value={styleMrp} onChange={(e) => setStyleMrp(e.target.value)} required />
             </div>
             <button className="primary-btn" type="submit">Add Style & Variant</button>
           </form>
         </article>
 
         <article className="panel">
-          <h3>Set Definitions (1-2-2-2-1) & Set Breaking</h3>
+          <h2 className="panel-title">Set Definitions (1-2-2-2-1) &amp; Set Breaking</h2>
           <form className="stacked-form" onSubmit={handleCreateSet}>
             <div className="form-grid-3">
-              <select value={setStyleId} onChange={(e) => setSetStyleId(e.target.value)} required>
+              <select aria-label="Style for Set" value={setStyleId} onChange={(e) => setSetStyleId(e.target.value)} required>
                 {products.map((p) => (
                   <option key={p.id} value={p.id}>{p.code ?? p.name}</option>
                 ))}
               </select>
-              <input value={setCode} onChange={(e) => setSetCode(e.target.value)} required />
-              <input value={setName} onChange={(e) => setSetName(e.target.value)} required />
+              <input aria-label="Set Code" value={setCode} onChange={(e) => setSetCode(e.target.value)} required />
+              <input aria-label="Set Name" value={setName} onChange={(e) => setSetName(e.target.value)} required />
             </div>
             <button className="primary-btn" type="submit">Create Standard 8-Pc Set (S:1 M:2 L:2 XL:2 XXL:1)</button>
           </form>
 
           <form className="stacked-form" style={{ marginTop: 10 }} onSubmit={handleBreakSet}>
             <div className="form-grid-3">
-              <select value={breakSiteId} onChange={(e) => setBreakSiteId(e.target.value)} required>
+              <select aria-label="Site for Set Break" value={breakSiteId} onChange={(e) => setBreakSiteId(e.target.value)} required>
                 {sites.map((s) => <option key={s.id} value={s.id}>{s.code ?? s.name}</option>)}
               </select>
-              <select value={breakSetId} onChange={(e) => setBreakSetId(e.target.value)} required>
+              <select aria-label="Set to Break" value={breakSetId} onChange={(e) => setBreakSetId(e.target.value)} required>
                 {sets.map((st) => <option key={st.id} value={st.id}>{st.name}</option>)}
               </select>
-              <input type="number" min={1} value={breakCount} onChange={(e) => setBreakCount(e.target.value)} required />
+              <input aria-label="Sets to Break" type="number" min={1} value={breakCount} onChange={(e) => setBreakCount(e.target.value)} required />
             </div>
             <button className="secondary-btn" type="submit">Break Intact Set into Loose Pieces</button>
           </form>
