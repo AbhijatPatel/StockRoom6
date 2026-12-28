@@ -115,7 +115,7 @@ const VIEW_LABELS: Record<AppView, string> = {
   receiving: "Receiving",
   transfers: "Transfers",
   counts: "Counts",
-  holds: "Holds & Tailor",
+  holds: "Holds & Tailoring",
   ageing: "Ageing >90d",
   sor: "Sale-or-Return",
   imports: "Data Import",
@@ -425,7 +425,7 @@ export default function App() {
                   ["receiving", "↙", "Receiving"],
                   ["transfers", "⇄", "Transfers"],
                   ["counts", "☷", "Counts"],
-                  ["holds", "⚑", "Holds & Tailor"],
+                  ["holds", "⚑", "Holds & Tailoring"],
                 ],
               },
               {
@@ -455,9 +455,9 @@ export default function App() {
                     <button
                       key={view}
                       className={`nav-item ${activeView === view ? "active" : ""}`}
+                      aria-current={activeView === view ? "page" : undefined}
                       type="button"
                       onClick={() => selectView(view)}
-                      aria-current={activeView === view ? "page" : undefined}
                     >
                       <span className="nav-icon" aria-hidden="true">{icon}</span>
                       <span className="nav-label">{label}</span>
@@ -482,7 +482,7 @@ export default function App() {
             title="Sign out"
             aria-label="Sign out"
           >
-            Out
+            Sign out
           </button>
         </div>
       </aside>

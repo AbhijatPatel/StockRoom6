@@ -71,7 +71,7 @@ export default function AgeingPage() {
           <p className="eyebrow">SEASON AGEING & MARKDOWN LIST</p>
           <h1>Stock older than 90 days across non-outlet sites.</h1>
           <p className="heading-copy">
-            Measured from first receipt of style+colour anywhere in the group. Outlet stock is excluded. Target outlet: {outletName}.
+            Measured from first receipt of style and colour anywhere in the group. Outlet stock is excluded. Target outlet: {outletName}.
           </p>
         </div>
         <button type="button" className="primary-btn" onClick={() => void handlePrintPdf()}>
@@ -133,7 +133,7 @@ export default function AgeingPage() {
         <div className="panel-heading">
           <div>
             <p className="eyebrow">SALE-OR-RETURN (CONSIGNMENT) — SEPARATE FROM OWNED AGEING</p>
-            <h3>Sale-or-Return Lehenga Stock (Tracked Apart)</h3>
+            <h2 className="panel-title">Sale-or-Return Lehenga Stock (Tracked separately)</h2>
             <p className="heading-copy">
               Consignment pieces are excluded from owned-stock ageing totals above and governed by supplier return-due dates.
             </p>

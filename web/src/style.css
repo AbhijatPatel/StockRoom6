@@ -8,7 +8,7 @@
   --paper: #f6f4ee;
   --panel: #ffffff;
   --ink: #1f2722;
-  --muted: #6f756e;
+  --muted: #525951;
   --line: #e4e0d5;
   --green: #224438;
   --green-dark: #183229;
@@ -141,10 +141,10 @@ a {
 
 .workspace-label {
   margin: 0 10px 6px;
-  color: #8a8e85;
-  font-size: 9px;
+  color: var(--muted);
+  font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.08em;
 }
 
 .primary-nav {
@@ -197,9 +197,10 @@ a {
 }
 
 .nav-item.active {
-  color: var(--green);
-  background: #dfe7e1;
-  font-weight: 600;
+  color: var(--green-dark);
+  background: #dbe7df;
+  border-left: 3px solid var(--green);
+  font-weight: 700;
 }
 
 .nav-icon {
@@ -398,7 +399,7 @@ p {
 .heading-copy {
   max-width: 510px;
   margin-bottom: 0;
-  color: #71776e;
+  color: var(--muted);
   font-size: 12px;
   line-height: 1.7;
 }
@@ -447,6 +448,30 @@ p {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 11px;
   margin-bottom: 17px;
+}
+
+.summary-row.summary-row-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+@media (max-width: 960px) {
+  .summary-row.summary-row-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.inline-filter-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.inline-filter-row label {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--muted);
 }
 
 .summary-card {
@@ -2083,7 +2108,7 @@ p {
 .stacked-form label {
   display: grid;
   gap: 4px;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
 }
 
@@ -2134,6 +2159,7 @@ p {
 .line-row-card small {
   color: var(--muted);
   font-size: 12px;
+  line-height: 1.5;
 }
 
 .line-meta {
@@ -2171,9 +2197,9 @@ p {
 }
 
 .primary-btn {
-  background: var(--green);
+  background: #1b5e43;
   color: #fff;
-  border: 1px solid var(--green-dark);
+  border: 1px solid #144733;
 }
 
 .stacked-form > .primary-btn[type="submit"],
@@ -2183,7 +2209,10 @@ p {
 }
 
 .primary-btn:disabled {
-  opacity: 0.55;
+  background: #9aa8a0;
+  border-color: #88968e;
+  color: #f6f8f7;
+  opacity: 1;
   cursor: not-allowed;
 }
 
@@ -3568,12 +3597,14 @@ button.workflow-item:hover .workflow-arrow {
 }
 
 .signout-btn {
-  padding: 5px 9px;
+  min-height: 36px;
+  min-width: 64px;
+  padding: 7px 12px;
   border: 1px solid #d7d3c8;
   border-radius: 7px;
   background: #ffffff;
-  color: #465048;
-  font-size: 11px;
+  color: var(--ink);
+  font-size: 12px;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.15s ease;

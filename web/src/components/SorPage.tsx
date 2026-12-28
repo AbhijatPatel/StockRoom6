@@ -151,7 +151,7 @@ export default function SorPage() {
       {error && <div className="error-banner" role="alert">{error}</div>}
       {statusMessage && <div className="status-banner" role="status">{statusMessage}</div>}
 
-      <section className="summary-row" aria-label="Sale-or-Return summary">
+      <section className="summary-row summary-row-4" aria-label="Sale-or-Return summary">
         <article className="summary-card">
           <div className="summary-label">SOR RECEIVED</div>
           <div className="summary-value">{totalReceived}</div>
@@ -178,9 +178,9 @@ export default function SorPage() {
         <div className="panel-header">
           <div>
             <p className="eyebrow">SUPPLIER-WISE RETURN-DUE REPORT</p>
-            <h3>What is due back to each supplier</h3>
+            <h2 className="panel-title">What is due back to each supplier</h2>
           </div>
-          <div className="form-grid-2" style={{ alignItems: "end" }}>
+          <div className="inline-filter-row">
             <label>
               <span>Due By Date</span>
               <input
