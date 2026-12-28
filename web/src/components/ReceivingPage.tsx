@@ -18,7 +18,8 @@ export default function ReceivingPage() {
   const [sets, setSets] = useState<SetDefinitionRecord[]>([]);
   const [orders, setOrders] = useState<PurchaseOrderRecord[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [poStatus, setPoStatus] = useState<string | null>(null);
+  const [grnStatus, setGrnStatus] = useState<string | null>(null);
 
   // Create PO form
   const [poNumber, setPoNumber] = useState("PO-KSH-2026-");
@@ -81,7 +82,8 @@ export default function ReceivingPage() {
   async function handleCreatePo(e: FormEvent) {
     e.preventDefault();
     setError(null);
-    setStatusMessage(null);
+    setPoStatus(null);
+    setGrnStatus(null);
     try {
       const qty = Number(quantityOrdered);
       if (!Number.isInteger(qty) || qty <= 0) {
@@ -100,7 +102,7 @@ export default function ReceivingPage() {
             : { skuId: selectedSkuId, quantityOrdered: qty },
         ],
       });
-      setStatusMessage(`Created purchase order ${res.purchaseOrder.poNumber}.`);
+      setPoStatus(`Created purchase order ${res.purchaseOrder.poNumber}.`);
       setSelectedPoId(res.purchaseOrder.id);
       await loadAll();
     } catch (reason) {
@@ -112,7 +114,8 @@ export default function ReceivingPage() {
     e.preventDefault();
     if (!selectedPo) return;
     setError(null);
-    setStatusMessage(null);
+    setPoStatus(null);
+    setGrnStatus(null);
     try {
       const lines = selectedPo.lines
         .map((line) => ({
@@ -129,7 +132,7 @@ export default function ReceivingPage() {
         season: receiveSeason.trim() || undefined,
         lines,
       });
-      setStatusMessage(`Goods receipt recorded for PO ${selectedPo.poNumber}.`);
+      setGrnStatus(`Goods receipt recorded for PO ${selectedPo.poNumber}.`);
       setChallanNumber("");
       setLineQtys({});
       await loadAll();
@@ -151,16 +154,16 @@ export default function ReceivingPage() {
       </section>
 
       {error && <div className="error-banner" role="alert">{error}</div>}
-      {statusMessage && <div className="status-banner" role="status">{statusMessage}</div>}
 
       <section className="workspace-split">
         <article className="panel">
           <div className="panel-header">
             <div>
               <p className="eyebrow">01 / CREATE PO</p>
-              <h3>New purchase order</h3>
+              <h2 className="panel-title">New purchase order</h2>
             </div>
           </div>
+          {poStatus && <div className="status-banner" role="status">{poStatus}</div>}
           <form className="stacked-form" onSubmit={handleCreatePo}>
             <label>
               <span>PO Number</span>
@@ -190,6 +193,7 @@ export default function ReceivingPage() {
               <label>
                 <span>Stock Ownership</span>
                 <select
+                  aria-describedby={ownershipType === "OWNED" ? "po-ownership-hint" : undefined}
                   value={ownershipType}
                   onChange={(e) =>
                     setOwnershipType(
@@ -200,6 +204,11 @@ export default function ReceivingPage() {
                   <option value="OWNED">Owned Inventory</option>
                   <option value="SALE_OR_RETURN">Sale-or-Return (Supplier Consignment)</option>
                 </select>
+                {ownershipType === "OWNED" && (
+                  <small id="po-ownership-hint" className="muted-copy">
+                    Standard company-owned purchase order.
+                  </small>
+                )}
               </label>
               {ownershipType === "SALE_OR_RETURN" ? (
                 <label>
@@ -212,9 +221,7 @@ export default function ReceivingPage() {
                   />
                 </label>
               ) : (
-                <div className="muted-copy" style={{ alignSelf: "end", paddingBottom: 8 }}>
-                  Standard company-owned purchase order.
-                </div>
+                <div aria-hidden="true" />
               )}
             </div>
             <div className="form-grid-2">
@@ -276,9 +283,10 @@ export default function ReceivingPage() {
           <div className="panel-header">
             <div>
               <p className="eyebrow">02 / RECORD GRN</p>
-              <h3>Receive against purchase order</h3>
+              <h2 className="panel-title">Receive against purchase order</h2>
             </div>
           </div>
+          {grnStatus && <div className="status-banner" role="status">{grnStatus}</div>}
           <form className="stacked-form" onSubmit={handleReceive}>
             <label>
               <span>Select Purchase Order</span>
@@ -322,7 +330,7 @@ export default function ReceivingPage() {
                     ? allVariants.find((v) => v.id === line.skuId)
                     : null;
                   return (
-                    <div key={line.id} className="line-row-card">
+                    <div key={line.id} className="line-row-card form-grid-2">
                       <div>
                         <strong>
                           {setDef
@@ -331,20 +339,25 @@ export default function ReceivingPage() {
                               ? `${sku.styleCode} ${sku.colour} ${sku.size}`
                               : line.id.slice(0, 8)}
                         </strong>
-                        <small>
-                          Ordered: {line.quantityOrdered} · Received: {line.quantityReceived} · Remaining: {remaining}
+                        <small className="line-meta">
+                          <span>Ordered: {line.quantityOrdered}</span>
+                          <span>Received: {line.quantityReceived}</span>
+                          <span>Remaining: {remaining}</span>
                         </small>
                       </div>
-                      <input
-                        type="number"
-                        min={0}
-                        max={Math.max(0, remaining)}
-                        value={lineQtys[line.id] ?? ""}
-                        placeholder="Qty"
-                        onChange={(e) =>
-                          setLineQtys((prev) => ({ ...prev, [line.id]: e.target.value }))
-                        }
-                      />
+                      <label className="line-qty-field">
+                        <span>Quantity</span>
+                        <input
+                          type="number"
+                          min={0}
+                          max={Math.max(0, remaining)}
+                          value={lineQtys[line.id] ?? ""}
+                          placeholder="0"
+                          onChange={(e) =>
+                            setLineQtys((prev) => ({ ...prev, [line.id]: e.target.value }))
+                          }
+                        />
+                      </label>
                     </div>
                   );
                 })}
