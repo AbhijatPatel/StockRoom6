@@ -4,7 +4,7 @@
 **Client:** Kashvi Apparel Retail, Indore (Nikhil Jain)  
 **Live Application:** [https://stockroom6-web-2qd8.onrender.com](https://stockroom6-web-2qd8.onrender.com)  
 **API Health:** [https://stockroom6-api-jdoq.onrender.com/api/v1/health](https://stockroom6-api-jdoq.onrender.com/api/v1/health)  
-**Demo Video:** [https://youtu.be/zLEi0kgWUhM](https://youtu.be/zLEi0kgWUhM) · Full PDF Report: [`project-report/StockRoom_Complete_Project_Report.pdf`](project-report/StockRoom_Complete_Project_Report.pdf)
+**Demo Video:** [https://youtu.be/Cwh9u35_CZg](https://youtu.be/Cwh9u35_CZg) · Full PDF Report: [`project-report/StockRoom_Complete_Project_Report.pdf`](project-report/StockRoom_Complete_Project_Report.pdf)
 
 ---
 
