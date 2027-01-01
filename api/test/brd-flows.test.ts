@@ -453,7 +453,15 @@ describe("Kashvi BRD full integration workflows", () => {
       ).toBe(2);
 
       expect(fivePoCheck.body.purchaseOrder.status).toBe("PARTIALLY_RECEIVED");
+                  // Verify partial receipt details are correct
+      const partialLine = fivePoCheck.body.purchaseOrder.lines[0];
 
+      expect(fivePoCheck.body.purchaseOrder.lines).toHaveLength(1);
+      expect(partialLine.quantityOrdered).toBe(5);
+      expect(partialLine.quantityReceived).toBe(3);
+      expect(partialLine.quantityReceived).toBeGreaterThan(0);
+      expect(partialLine.quantityReceived).toBeLessThan(partialLine.quantityOrdered);
+      expect(fivePoCheck.body.purchaseOrder.status).toBe("PARTIALLY_RECEIVED");
       // Verify Socket.IO company isolation
       await new Promise((r) => setTimeout(r, 150));
       expect(eventsA.length).toBeGreaterThan(0);
