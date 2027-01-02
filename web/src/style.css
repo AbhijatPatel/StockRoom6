@@ -1088,6 +1088,22 @@ p {
   margin-top: 18px;
 }
 
+/* Keyboard focus-visible ring and invalid-input validation feedback */
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+
+.stacked-form input:user-invalid,
+.stacked-form select:user-invalid,
+.stacked-form textarea:user-invalid {
+  border-color: var(--rust);
+  background: #fff9f7;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -3682,6 +3698,22 @@ button.workflow-item:hover .workflow-arrow {
   flex-wrap: wrap;
   gap: 10px;
   margin-top: 18px;
+}
+
+/* Keyboard focus-visible ring and invalid-input validation feedback */
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+
+.stacked-form input:user-invalid,
+.stacked-form select:user-invalid,
+.stacked-form textarea:user-invalid {
+  border-color: var(--rust);
+  background: #fff9f7;
 }
 
 @media (prefers-reduced-motion: reduce) {
